@@ -1,0 +1,26 @@
+// YTM-RS module for Waybar.
+//
+// 1. Merge the "custom/ytm-rs" object below into your Waybar config (~/.config/waybar/config.jsonc)
+//    and add "custom/ytm-rs" to one of "modules-left" / "modules-center" / "modules-right".
+// 2. Optionally import ytm-rs.style.css from your style.css.
+//
+// The installer never edits your Waybar config; it only drops this file next to your ytm-rs config.
+{
+  "custom/ytm-rs": {
+    "exec": "ytm-rs ctl waybar",
+    "return-type": "json",
+    // `ctl waybar` only reads status.json: it never starts the daemon or playback.
+    "interval": 2,
+    // Titles and artists are untrusted text: let Waybar escape markup characters.
+    "escape": true,
+    "format": "{}",
+    "tooltip": true,
+    "max-length": 48,
+    // Left click: focus the TUI (or open it). Never starts playback by itself.
+    "on-click": "ytm-rs launch",
+    "on-click-middle": "ytm-rs ctl toggle",
+    "on-click-right": "ytm-rs ctl next",
+    "on-scroll-up": "ytm-rs ctl vol-up",
+    "on-scroll-down": "ytm-rs ctl vol-down"
+  }
+}
