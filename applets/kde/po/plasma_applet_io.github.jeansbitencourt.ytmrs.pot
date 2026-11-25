@@ -1,0 +1,169 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the ytm-rs-kde package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: ytm-rs-kde\n"
+"Report-Msgid-Bugs-To: https://github.com/jeansbitencourt/ytm-rs/issues\n"
+"POT-Creation-Date: 2026-11-25 19:16-0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: package/contents/config/config.qml:7
+msgid "General"
+msgstr ""
+
+#: package/contents/ui/configGeneral.qml:19
+msgid "ytm-rs command:"
+msgstr ""
+
+#: package/contents/ui/configGeneral.qml:21
+msgid "ytm-rs command"
+msgstr ""
+
+#: package/contents/ui/configGeneral.qml:28
+msgid "Name or absolute path of the executable (no spaces; letters, digits and _ . / + - only; a leading ~/ is allowed). Needed when plasmashell does not have ytm-rs in its PATH. Invalid values fall back to ytm-rs."
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:31
+#: package/contents/ui/main.qml:40
+msgid "ytm-rs command not found"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:31
+msgid "YTM-RS is not running"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:32
+msgid "Ready"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:32
+msgid "No track playing"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:39
+msgid "Check the command in the widget settings."
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:39
+msgid "Open YTM-RS to start playing."
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:40
+msgid "Terminal window open"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:40
+msgid "YouTube Music in the terminal"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:46
+msgid "Playing (%1 / %2)"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:48
+msgid "Paused (%1 / %2)"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:50
+#: package/contents/ui/main.qml:37
+msgid "Loading track"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:52
+#: package/contents/ui/main.qml:38
+msgid "Playback failed"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:54
+#: package/contents/ui/FullRepresentation.qml:315
+#: package/contents/ui/main.qml:39
+msgid "Window open"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:54
+#: package/contents/ui/main.qml:39
+msgid "Idle"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:56
+msgid "Command not found"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:56
+#: package/contents/ui/main.qml:40
+msgid "Not running"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:180
+msgid "Seek"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:197
+msgid "Progress"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:216
+#: package/contents/ui/main.qml:80
+msgid "Previous track"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:230
+msgid "Loading"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:231
+msgid "Pause"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:231
+msgid "Play"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:242
+#: package/contents/ui/main.qml:74
+msgid "Next track"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:253
+msgid "Remove from favorites"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:253
+msgid "Add to favorites"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:280
+msgid "Volume"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:315
+#: package/contents/ui/main.qml:92
+msgid "Open YTM-RS"
+msgstr ""
+
+#: package/contents/ui/FullRepresentation.qml:323
+#: package/contents/ui/main.qml:86
+msgid "Stop"
+msgstr ""
+
+#: package/contents/ui/main.qml:35
+msgid "Playing"
+msgstr ""
+
+#: package/contents/ui/main.qml:36
+msgid "Paused"
+msgstr ""
+
+#: package/contents/ui/main.qml:68
+msgid "Play / Pause"
+msgstr ""
