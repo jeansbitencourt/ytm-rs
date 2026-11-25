@@ -1,0 +1,26 @@
+# name<TAB>env (space separated KEY=VALUE, "-" for none)<TAB>running processes (comma separated, "-" for none)<TAB>desktop<TAB>integration
+# Shared by src/desktop/detect.rs (cargo test) and tests/installer/detect.sh. Keep both in sync.
+omarchy-real	XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_DESKTOP=Hyprland DESKTOP_SESSION=omarchy XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=abc	quickshell	hyprland	omarchy
+omarchy-shell-process	XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=abc	omarchy-shell	hyprland	omarchy
+omarchy-with-waybar-also	XDG_CURRENT_DESKTOP=Hyprland DESKTOP_SESSION=omarchy WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=abc	waybar	hyprland	omarchy
+hyprland-waybar	XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=abc	waybar	hyprland	waybar
+hyprland-no-bar	XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=abc	-	hyprland	none
+sway-waybar	XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-1	waybar	other	waybar
+sway-no-bar	XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-1	-	other	none
+gnome-fedora	XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_DESKTOP=gnome DESKTOP_SESSION=gnome XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-0	-	gnome	gnome
+gnome-ubuntu	XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_DESKTOP=ubuntu DESKTOP_SESSION=ubuntu XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-0	-	gnome	gnome
+gnome-xorg	XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_TYPE=x11 DISPLAY=:0	-	gnome	gnome
+gnome-with-waybar-running	XDG_CURRENT_DESKTOP=GNOME WAYLAND_DISPLAY=wayland-0	waybar	gnome	gnome
+kde-plasma6	XDG_CURRENT_DESKTOP=KDE XDG_SESSION_DESKTOP=KDE DESKTOP_SESSION=plasma XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-0	-	kde	kde
+kde-x11	XDG_CURRENT_DESKTOP=KDE DESKTOP_SESSION=plasmax11 XDG_SESSION_TYPE=x11 DISPLAY=:0	-	kde	kde
+cosmic-pop	XDG_CURRENT_DESKTOP=COSMIC XDG_SESSION_DESKTOP=COSMIC DESKTOP_SESSION=cosmic XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-1	-	cosmic	cosmic
+budgie-is-not-gnome	XDG_CURRENT_DESKTOP=Budgie:GNOME XDG_SESSION_TYPE=x11 DISPLAY=:0	-	other	none
+xfce	XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_TYPE=x11 DISPLAY=:0	-	other	none
+cinnamon	XDG_CURRENT_DESKTOP=X-Cinnamon XDG_SESSION_TYPE=x11 DISPLAY=:0	-	other	none
+conflict-gnome-kde	XDG_CURRENT_DESKTOP=GNOME DESKTOP_SESSION=plasma WAYLAND_DISPLAY=wayland-0	-	ambiguous	none
+conflict-hyprland-gnome	XDG_CURRENT_DESKTOP=GNOME HYPRLAND_INSTANCE_SIGNATURE=abc WAYLAND_DISPLAY=wayland-0	-	ambiguous	none
+ssh-no-desktop	SSH_CONNECTION=1.2.3.4 SSH_TTY=/dev/pts/0	-	headless	none
+ssh-with-stale-desktop-vars-no-display	XDG_CURRENT_DESKTOP=GNOME SSH_CONNECTION=1.2.3.4	-	headless	none
+tty	XDG_SESSION_TYPE=tty	-	headless	none
+bare-env	-	-	headless	none
+x11-no-tokens	XDG_SESSION_TYPE=x11 DISPLAY=:0	-	other	none

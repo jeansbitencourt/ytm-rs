@@ -1,22 +1,25 @@
 mod commands;
+mod desktop;
 mod events;
 mod ipc;
+mod lock;
 mod playback;
 mod recovery;
 mod status;
 
 pub use ipc::{ensure_daemon_running, send_daemon_command};
+pub use lock::{acquire_instance_lock, InstanceLock};
 
 use anyhow::{Context, Result};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::UnixListener;
-use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
+use tokio::sync::{broadcast, mpsc, oneshot, watch, Mutex};
 use tracing::{debug, error, info, warn};
 
 use super::mpv_ipc::{MpvCommand, MpvEvent, MpvManager};
-use super::{DaemonCommand, PlayerState};
+use super::PlayerState;
 use crate::cache::Database;
 use crate::config::AppConfig;
 use crate::i18n::I18n;
@@ -114,6 +117,7 @@ pub struct AudioDaemon {
     daemon_running: AtomicBool,
     reconnecting_mpv: AtomicBool,
     status_write_lock: Mutex<()>,
+    snapshot_tx: watch::Sender<crate::desktop::snapshot::SnapshotInput>,
 }
 
 impl AudioDaemon {
@@ -153,6 +157,7 @@ impl AudioDaemon {
                 daemon_running: AtomicBool::new(true),
                 reconnecting_mpv: AtomicBool::new(false),
                 status_write_lock: Mutex::new(()),
+                snapshot_tx: watch::channel(crate::desktop::snapshot::SnapshotInput::default()).0,
             },
             mpv_event_rx,
         ))
@@ -176,33 +181,8 @@ impl AudioDaemon {
         // Write initial status.json
         self.write_status_json().await;
 
-        // MPRIS2 Integration
-        let (mpris_cmd_tx, mut mpris_cmd_rx) = mpsc::channel(32);
-        let daemon_for_mpris = Arc::clone(&self);
-        tokio::spawn(async move {
-            while let Some(cmd) = mpris_cmd_rx.recv().await {
-                match cmd {
-                    DaemonCommand::Toggle => daemon_for_mpris.toggle().await,
-                    DaemonCommand::Play => daemon_for_mpris.play().await,
-                    DaemonCommand::Pause => daemon_for_mpris.pause().await,
-                    DaemonCommand::Next => daemon_for_mpris.next_track().await,
-                    DaemonCommand::Prev => daemon_for_mpris.prev_track().await,
-                    DaemonCommand::Stop => daemon_for_mpris.stop().await,
-                    _ => {}
-                }
-            }
-        });
-
-        if let Ok(mut mpris) = crate::topbar::mpris::MprisServer::new(mpris_cmd_tx) {
-            let initial_state = self.state.lock().await.clone();
-            mpris.update(&initial_state);
-            let mut state_rx = self.bcast_tx.subscribe();
-            tokio::spawn(async move {
-                while let Ok(state) = state_rx.recv().await {
-                    mpris.update(&state);
-                }
-            });
-        }
+        // Desktop integration: MPRIS2 + private D-Bus API. Non-fatal when D-Bus is unavailable.
+        self.start_desktop_integration().await;
 
         // MPV event handler loop
         let daemon_clone = Arc::clone(&self);

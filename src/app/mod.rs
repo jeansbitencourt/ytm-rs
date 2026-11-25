@@ -165,7 +165,7 @@ impl App {
     }
 
     pub async fn new(config: AppConfig) -> Result<Self> {
-        let theme = Theme::load_omarchy();
+        let theme = Theme::load();
         let language_choice = config.settings.general.language;
         let i18n = I18n::new(language_choice);
         let db_instance = Database::open(&config.db_file)?;

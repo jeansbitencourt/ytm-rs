@@ -1,0 +1,43 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!--
+  YTM-RS private session-bus API, interface version 1.
+  Bus name:  io.github.jeansbitencourt.YtmRs
+  Object:    /io/github/jeansbitencourt/YtmRs
+  See docs/desktop/dbus-api.md for semantics, units and the snapshot schema.
+-->
+<node>
+  <interface name="io.github.jeansbitencourt.YtmRs.Player1">
+    <!-- Typed snapshot (a{sv}); optional keys are omitted when absent. -->
+    <method name="GetState">
+      <arg name="state" type="a{sv}" direction="out"/>
+    </method>
+    <!-- Like / unlike the current track. Returns once the command is queued. -->
+    <method name="ToggleLike"/>
+    <!-- Ask the daemon to open (or focus, when the desktop allows it) the TUI. -->
+    <method name="OpenTui"/>
+    <!-- Volume in percent, 0..=100. Values above 100 are rejected with InvalidArgs. -->
+    <method name="SetVolume">
+      <arg name="percent" type="u" direction="in"/>
+    </method>
+
+    <property name="SchemaVersion" type="u" access="read"/>
+    <property name="Revision" type="t" access="read"/>
+    <!-- "stopped" | "buffering" | "playing" | "paused" -->
+    <property name="PlaybackStatus" type="s" access="read"/>
+    <!-- a{sv}: track_id, title, artist, album, cover_url, duration_ms. Empty when there is no track. -->
+    <property name="CurrentTrack" type="a{sv}" access="read"/>
+    <!-- "unknown" | "unavailable" | "liked" | "not_liked" -->
+    <property name="Liked" type="s" access="read"/>
+    <property name="Volume" type="u" access="read"/>
+    <property name="TuiOpen" type="b" access="read"/>
+    <!-- Sanitised, "" when there is no error. -->
+    <property name="ErrorMessage" type="s" access="read"/>
+
+    <!-- Emitted after every effective public change (not for position drift). -->
+    <signal name="StateChanged">
+      <arg name="revision" type="t"/>
+      <arg name="state" type="a{sv}"/>
+    </signal>
+  </interface>
+</node>

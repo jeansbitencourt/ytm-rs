@@ -71,22 +71,45 @@ pub fn parse_hex_color(hex: &str) -> Option<Color> {
 }
 
 impl Theme {
+    /// Loads the TUI theme.
+    ///
+    /// Priority: the user's own `theme.toml` / `colors.toml` in the ytm-rs config directory, then
+    /// the Omarchy live theme **only when the Omarchy integration is the active one**, then the
+    /// Tokyo Night fallback.
+    pub fn load() -> Self {
+        let omarchy = crate::desktop::detect::is_omarchy_session();
+        Self::load_from_paths(&Self::candidate_paths(omarchy))
+    }
+
+    /// Kept for source compatibility; identical to [`Theme::load`].
     pub fn load_omarchy() -> Self {
+        Self::load()
+    }
+
+    fn candidate_paths(omarchy_active: bool) -> Vec<(PathBuf, &'static str)> {
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
-        let candidate_paths = [
-            (
+        let user_dir = dirs::config_dir()
+            .map(|dir| dir.join("ytm-rs"))
+            .unwrap_or_else(|| home.join(".config/ytm-rs"));
+        let mut paths = vec![
+            (user_dir.join("theme.toml"), "Custom User Theme"),
+            (user_dir.join("colors.toml"), "Custom User Theme"),
+        ];
+        if omarchy_active {
+            paths.push((
                 home.join(".local/state/omarchy/current/theme/colors.toml"),
                 "Omarchy Live Theme",
-            ),
-            (
+            ));
+            paths.push((
                 home.join(".config/omarchy/current/theme/colors.toml"),
                 "Omarchy Config Theme",
-            ),
-            (home.join(".config/ytm-rs/theme.toml"), "Custom User Theme"),
-            (home.join(".config/ytm-rs/colors.toml"), "Custom User Theme"),
-        ];
+            ));
+        }
+        paths
+    }
 
-        for (path, default_label) in &candidate_paths {
+    fn load_from_paths(candidates: &[(PathBuf, &'static str)]) -> Self {
+        for (path, default_label) in candidates {
             if path.exists() {
                 if let Ok(mut theme) = Self::from_file(path) {
                     if theme.theme_name == "Omarchy Live Theme" {
@@ -96,7 +119,6 @@ impl Theme {
                 }
             }
         }
-
         Self::default()
     }
 
@@ -207,7 +229,7 @@ impl ThemeWatcher {
         let omarchy_dir = home.join(".local/state/omarchy/current");
         let ytm_dir = home.join(".config/ytm-rs");
 
-        let target_dir = if omarchy_dir.exists() {
+        let target_dir = if crate::desktop::detect::is_omarchy_session() && omarchy_dir.exists() {
             omarchy_dir
         } else if ytm_dir.exists() {
             ytm_dir
@@ -255,6 +277,42 @@ mod tests {
         assert_eq!(parse_hex_color("#8FBC8F"), Some(Color::Rgb(143, 188, 143)));
         assert_eq!(parse_hex_color("1a2125"), Some(Color::Rgb(26, 33, 37)));
         assert_eq!(parse_hex_color("invalid"), None);
+    }
+
+    #[test]
+    fn user_theme_wins_over_omarchy_and_omarchy_is_ignored_when_inactive() {
+        let dir = std::env::temp_dir().join(format!("ytm-theme-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let user = dir.join("theme.toml");
+        let omarchy = dir.join("omarchy-colors.toml");
+        std::fs::write(&user, "name = \"Mine\"\naccent = \"#010203\"\n").unwrap();
+        std::fs::write(&omarchy, "accent = \"#aabbcc\"\n").unwrap();
+
+        let both = [
+            (user.clone(), "Custom User Theme"),
+            (omarchy.clone(), "Omarchy Live Theme"),
+        ];
+        let theme = Theme::load_from_paths(&both);
+        assert_eq!(theme.accent, Color::Rgb(1, 2, 3));
+        assert_eq!(theme.theme_name, "Mine");
+
+        let omarchy_only = [(omarchy, "Omarchy Live Theme")];
+        let theme = Theme::load_from_paths(&omarchy_only);
+        assert_eq!(theme.accent, Color::Rgb(0xaa, 0xbb, 0xcc));
+        assert_eq!(theme.theme_name, "Omarchy Live Theme");
+
+        assert_eq!(Theme::load_from_paths(&[]).accent, Theme::default().accent);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn omarchy_paths_are_only_candidates_when_active() {
+        assert!(Theme::candidate_paths(false)
+            .iter()
+            .all(|(path, _)| !path.to_string_lossy().contains("omarchy")));
+        assert!(Theme::candidate_paths(true)
+            .iter()
+            .any(|(path, _)| path.to_string_lossy().contains("omarchy")));
     }
 
     #[test]
