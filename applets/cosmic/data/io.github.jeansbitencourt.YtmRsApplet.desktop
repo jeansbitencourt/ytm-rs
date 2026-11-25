@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=YTM-RS
+Name[pt_BR]=YTM-RS
+Comment=YouTube Music controls for the COSMIC panel (YTM-RS)
+Comment[pt_BR]=Controles do YouTube Music no painel do COSMIC (YTM-RS)
+Keywords=YouTube Music;YTM-RS;player;music;
+Keywords[pt_BR]=YouTube Music;YTM-RS;player;música;
+Icon=io.github.jeansbitencourt.YtmRsApplet
+Exec=ytm-rs-cosmic
+Terminal=false
+StartupNotify=true
+Categories=COSMIC;
+NoDisplay=true
+X-CosmicApplet=true
+X-CosmicHoverPopup=Auto

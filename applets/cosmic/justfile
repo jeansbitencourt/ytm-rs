@@ -1,0 +1,35 @@
+# Build/install helpers for the EXPERIMENTAL YTM-RS COSMIC applet.
+# Standalone crate: run these from applets/cosmic/. Needs libcosmic's system libs
+# (wayland, xkbcommon, fontconfig, ...). See README.md.
+
+name := 'ytm-rs-cosmic'
+appid := 'io.github.jeansbitencourt.YtmRsApplet'
+
+# Per-user install by default; override with e.g. `just prefix=/usr rootdir=/tmp/pkg install`
+rootdir := ''
+prefix := env('HOME') / '.local'
+base-dir := absolute_path(clean(rootdir / prefix))
+cargo-target-dir := env('CARGO_TARGET_DIR', 'target')
+
+default: build-release
+
+# Pure-logic tests; no libcosmic needed.
+test-protocol:
+    cd protocol && cargo test --locked
+
+check:
+    cargo check --locked
+
+build-release:
+    cargo build --release --locked
+
+install:
+    install -Dm0755 {{ cargo-target-dir / 'release' / name }} {{ base-dir / 'bin' / name }}
+    install -Dm0644 data/{{appid}}.desktop {{ base-dir / 'share' / 'applications' / appid + '.desktop' }}
+    install -Dm0644 data/icons/{{appid}}-symbolic.svg {{ base-dir / 'share' / 'icons' / 'hicolor' / 'scalable' / 'apps' / appid + '.svg' }}
+    install -Dm0644 data/icons/{{appid}}-symbolic.svg {{ base-dir / 'share' / 'icons' / 'hicolor' / 'symbolic' / 'apps' / appid + '-symbolic.svg' }}
+
+uninstall:
+    rm -f {{ base-dir / 'bin' / name }} {{ base-dir / 'share' / 'applications' / appid + '.desktop' }} \
+        {{ base-dir / 'share' / 'icons' / 'hicolor' / 'scalable' / 'apps' / appid + '.svg' }} \
+        {{ base-dir / 'share' / 'icons' / 'hicolor' / 'symbolic' / 'apps' / appid + '-symbolic.svg' }}

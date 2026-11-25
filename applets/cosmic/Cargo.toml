@@ -1,0 +1,51 @@
+# COSMIC panel applet for YTM-RS. EXPERIMENTAL.
+#
+# This crate is intentionally NOT part of the core ytm-rs Cargo workspace: the empty
+# `[workspace]` table below makes it its own workspace root (own Cargo.lock, own target/),
+# so `cargo build --locked` in the repository root never resolves or builds libcosmic.
+[workspace]
+# protocol/ is a standalone crate with its own workspace + Cargo.lock; consumed here via path.
+exclude = ["protocol"]
+
+[package]
+name = "ytm-rs-cosmic"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+license = "MIT"
+description = "Native COSMIC panel applet for YTM-RS (experimental)"
+publish = false
+
+[dependencies]
+ytm-protocol = { path = "protocol" }
+tokio = { version = "1.52", features = ["rt", "macros", "time", "sync"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+i18n-embed-fl = "0.10"
+rust-embed = "8.11"
+
+[dependencies.i18n-embed]
+version = "0.16"
+features = ["fluent-system", "desktop-requester"]
+
+# Same feature set as the official template (pop-os/cosmic-applet-template).
+# The template tracks libcosmic `master` without a pin; we pin the master commit that was
+# current when this applet was written (2026-11-24), so builds are reproducible.
+[dependencies.libcosmic]
+git = "https://github.com/pop-os/libcosmic.git"
+rev = "009fb9d4138f25615122c4ccc42d025472da9cdd"
+features = [
+    "applet",
+    "applet-token",
+    "dbus-config",
+    "multi-window",
+    "tokio",
+    "wayland",
+    "winit",
+]
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
