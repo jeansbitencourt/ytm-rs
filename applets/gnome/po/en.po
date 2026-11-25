@@ -1,0 +1,117 @@
+# YTM-RS GNOME Shell extension translations.
+# Copyright (C) YTM-RS contributors
+# This file is distributed under the same license as the ytm-rs-gnome package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: ytm-rs-gnome 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/jeansbitencourt/ytm-rs/issues\n"
+"POT-Creation-Date: 2026-11-25 19:16-0300\n"
+"PO-Revision-Date: 2026-11-25 19:16-0300\n"
+"Last-Translator: YTM-RS contributors\n"
+"Language-Team: English\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: extension.js:48
+msgid "Offline"
+msgstr "Offline"
+
+#: extension.js:49
+msgid "Buffering…"
+msgstr "Buffering…"
+
+#: extension.js:50
+msgid "Playing"
+msgstr "Playing"
+
+#: extension.js:51
+msgid "Paused"
+msgstr "Paused"
+
+#: extension.js:52
+msgid "Playback error"
+msgstr "Playback error"
+
+#: extension.js:53
+msgid "Idle"
+msgstr "Idle"
+
+#: extension.js:152
+msgid "Position"
+msgstr "Position"
+
+#: extension.js:174
+msgid "Previous"
+msgstr "Previous"
+
+#: extension.js:176 extension.js:313
+msgid "Play"
+msgstr "Play"
+
+#: extension.js:178
+msgid "Next"
+msgstr "Next"
+
+#: extension.js:180 extension.js:320
+msgid "Add to favorites"
+msgstr "Add to favorites"
+
+#: extension.js:195
+msgid "Volume"
+msgstr "Volume"
+
+#: extension.js:213
+msgid "Open YTM-RS"
+msgstr "Open YTM-RS"
+
+#: extension.js:214
+msgid "Stop playback"
+msgstr "Stop playback"
+
+#: extension.js:286
+msgid "Nothing playing"
+msgstr "Nothing playing"
+
+#: extension.js:286
+msgid "YTM-RS is not running"
+msgstr "YTM-RS is not running"
+
+#: extension.js:288
+msgid "Open YTM-RS to start the player."
+msgstr "Open YTM-RS to start the player."
+
+#: extension.js:297
+#, javascript-format
+msgid "YTM-RS: %s"
+msgstr "YTM-RS: %s"
+
+#: extension.js:313
+msgid "Pause"
+msgstr "Pause"
+
+#: extension.js:320
+msgid "Remove from favorites"
+msgstr "Remove from favorites"
+
+#: extension.js:603
+msgid "YTM-RS is busy, try again."
+msgstr "YTM-RS is busy, try again."
+
+#: extension.js:606
+msgid "Not available right now."
+msgstr "Not available right now."
+
+#: extension.js:609
+msgid "The command failed."
+msgstr "The command failed."
+
+#: extension.js:644
+msgid "Could not start YTM-RS. Is it installed?"
+msgstr "Could not start YTM-RS. Is it installed?"
+
+#: extension.js:655
+msgid "Could not start YTM-RS."
+msgstr "Could not start YTM-RS."

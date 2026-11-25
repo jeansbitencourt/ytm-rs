@@ -1,0 +1,100 @@
+/* YTM-RS GNOME Shell extension. State classes are set on .ytmrs-button:
+   ytmrs-state-{offline,idle,buffering,playing,paused,error}. */
+
+.ytmrs-button .ytmrs-icon {
+    color: rgba(255, 255, 255, 0.95);
+}
+
+.ytmrs-state-offline .ytmrs-icon {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.ytmrs-state-idle .ytmrs-icon {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.ytmrs-state-buffering .ytmrs-icon {
+    color: #f9f06b;
+}
+
+.ytmrs-state-playing .ytmrs-icon {
+    color: #8ff0a4;
+}
+
+.ytmrs-state-paused .ytmrs-icon {
+    color: #99c1f1;
+}
+
+.ytmrs-state-error .ytmrs-icon {
+    color: #ff7b63;
+}
+
+/* Popup */
+
+.ytmrs-header {
+    spacing: 12px;
+}
+
+.ytmrs-cover {
+    width: 64px;
+    height: 64px;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.ytmrs-cover-placeholder StIcon {
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.ytmrs-texts {
+    spacing: 2px;
+    min-width: 12em;
+    max-width: 16em;
+}
+
+.ytmrs-title {
+    font-weight: bold;
+    font-size: 110%;
+}
+
+.ytmrs-artist,
+.ytmrs-album {
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.ytmrs-status {
+    font-size: 90%;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.ytmrs-detail {
+    font-size: 90%;
+    color: #ffbe6f;
+}
+
+.ytmrs-time {
+    font-size: 90%;
+    min-width: 3em;
+    padding: 0 6px;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.ytmrs-progress-readonly {
+    -slider-handle-radius: 0px;
+}
+
+.ytmrs-controls {
+    spacing: 12px;
+}
+
+.ytmrs-control {
+    padding: 6px;
+}
+
+.ytmrs-control.ytmrs-disabled {
+    color: rgba(255, 255, 255, 0.3);
+}
+
+.ytmrs-control.ytmrs-liked {
+    color: #f5c211;
+}
