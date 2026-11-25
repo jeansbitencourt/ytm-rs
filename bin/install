@@ -1,37 +1,265 @@
-#!/bin/sh
-set -eu
+#!/usr/bin/env bash
+# YTM-RS installer: core + the integration of the active desktop session.
+# See docs/desktop/installer.md. Exit codes: 0 ok (manual steps may be pending), 1 fatal,
+# 2 core installed but the requested integration failed, 64 invalid arguments.
+set -euo pipefail
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-"$ROOT/bin/build"
+# shellcheck source=bin/lib/common.sh
+. "$ROOT/bin/lib/common.sh"
+. "$ROOT/bin/lib/detect.sh"
+. "$ROOT/bin/lib/manifest.sh"
+. "$ROOT/bin/lib/adapters.sh"
 
-echo "Installing ytm-rs to user desktop..."
+DESKTOP_OPT="auto"
+DOCTOR=0
+ACTIVATE="default"
+SKIP_BUILD=0
+NO_CORE=0
+INCOMPAT=""
 
-mkdir -p "$HOME/.local/bin"
-mkdir -p "$HOME/.local/share/applications"
-mkdir -p "$HOME/.local/share/icons/hicolor/scalable/apps"
+usage() {
+    cat <<'USAGE'
+Usage: bin/install [options]
 
-# Install binary
-install -m755 "$ROOT/build/ytm-rs" "$HOME/.local/bin/ytm-rs"
+  --desktop NAME      auto (default) | omarchy | waybar | gnome | kde | cosmic | none
+  --dry-run           show the plan; writes, builds, downloads and activates nothing
+  --doctor            diagnose the machine and the detection; changes nothing
+  --activate          try to enable the integration through its official mechanism
+  --no-activate       register files only
+  --non-interactive   never ask or prompt (also never uses sudo)
+  --json              machine readable result on stdout (human text goes to stderr)
+  --prefix DIR        install prefix (default: ~/.local)
+  --skip-build        use an existing build/ytm-rs instead of compiling
+  --no-core           install only the integration (used to build integration packages)
+  -h, --help          this text
 
-# Install icon & desktop entry
-install -m644 "$ROOT/pkgbuild/ytm-rs.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/ytm-rs.svg"
-install -m644 "$ROOT/pkgbuild/ytm-rs.desktop" "$HOME/.local/share/applications/ytm-rs.desktop"
+Environment: DESTDIR for packagers (nothing is activated, no manifest is written),
+YTM_COSMIC_BIN to use a prebuilt COSMIC applet, YTM_BUILT_BINARY to use a prebuilt core.
+USAGE
+}
 
-# Install Omarchy Top Bar plugin (if omarchy directory exists or omarchy-shell is installed)
-if [ -d "$HOME/.config/omarchy" ] || command -v omarchy-shell >/dev/null 2>&1; then
-    mkdir -p "$HOME/.config/omarchy/plugins/jeansbitencourt.ytm-rs"
-    cp -r "$ROOT/omarchy-plugin/jeansbitencourt.ytm-rs/"* "$HOME/.config/omarchy/plugins/jeansbitencourt.ytm-rs/"
-    if command -v omarchy-shell >/dev/null 2>&1; then
-        omarchy-shell shell rescanPlugins 2>/dev/null || true
-    fi
-    echo "Plugin: $HOME/.config/omarchy/plugins/jeansbitencourt.ytm-rs/"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --desktop) [ $# -ge 2 ] || die --usage "--desktop needs a value"; DESKTOP_OPT="$2"; shift 2 ;;
+        --desktop=*) DESKTOP_OPT="${1#*=}"; shift ;;
+        --dry-run) DRY_RUN=1; shift ;;
+        --doctor) DOCTOR=1; shift ;;
+        --activate) ACTIVATE=yes; shift ;;
+        --no-activate) ACTIVATE=no; shift ;;
+        --non-interactive) NONINTERACTIVE=1; shift ;;
+        --json) JSON=1; shift ;;
+        --prefix) [ $# -ge 2 ] || die --usage "--prefix needs a value"; PREFIX="$2"; shift 2 ;;
+        --prefix=*) PREFIX="${1#*=}"; shift ;;
+        --skip-build) SKIP_BUILD=1; shift ;;
+        --no-core) NO_CORE=1; shift ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; die --usage "unknown argument: $1" ;;
+    esac
+done
+
+if [ "$DESKTOP_OPT" != auto ] && ! valid_adapter "$DESKTOP_OPT"; then
+    die --usage "invalid --desktop '$DESKTOP_OPT' (expected: auto $ADAPTERS)"
+fi
+if [ "$ACTIVATE" = yes ] && [ "$DESKTOP_OPT" = none ]; then
+    die --usage "--activate makes no sense with --desktop none"
 fi
 
-# Update desktop and icon databases
-update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
-gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
+resolve_dirs
+detect_distro
+detect_session
 
-echo "Successfully installed ytm-rs!"
-echo "Binary: $HOME/.local/bin/ytm-rs"
-echo "Desktop: $HOME/.local/share/applications/ytm-rs.desktop"
-echo "Plugin: $HOME/.config/omarchy/plugins/jeansbitencourt.ytm-rs/"
+if [ "$DESKTOP_OPT" = auto ]; then TARGET="$DET_INTEGRATION"; else TARGET="$DESKTOP_OPT"; fi
+if [ "$DESKTOP_OPT" != auto ] && [ "$TARGET" != "$DET_INTEGRATION" ]; then
+    case "$TARGET" in
+        none) ;;
+        *) warn "override '$TARGET' differs from the detected integration '$DET_INTEGRATION': files are installed, activation is skipped unless that session is active" ;;
+    esac
+fi
+
+core_version() { sed -n 's/^version = "\([^"]*\)".*/\1/p' "$ROOT/Cargo.toml" | head -n1; }
+
+# --- preflight ------------------------------------------------------------------------------
+MISSING_REQUIRED=()
+MISSING_OPTIONAL=()
+preflight() {
+    MISSING_REQUIRED=(); MISSING_OPTIONAL=()
+    have mpv || MISSING_REQUIRED+=("mpv")
+    have yt-dlp || MISSING_REQUIRED+=("yt-dlp")
+    { have deno || have node || have bun; } || MISSING_OPTIONAL+=("deno (JS runtime recommended by yt-dlp)")
+    dbus_session_available || MISSING_OPTIONAL+=("a D-Bus session bus (MPRIS and applets need it; the core works without)")
+    find_terminal >/dev/null || MISSING_OPTIONAL+=("a terminal emulator")
+}
+
+print_doctor() {
+    say "ytm-rs installer diagnostics"
+    say "  distribution : $DISTRO_ID ${DISTRO_VERSION:+$DISTRO_VERSION }(like: ${DISTRO_LIKE:-none})"
+    say "  architecture : $ARCH"
+    say "  package mgr  : $PKG_MANAGER"
+    say "  session      : $DET_SESSION"
+    say "  desktop      : $DET_DESKTOP"
+    say "  omarchy      : $DET_OMARCHY    waybar running: $DET_WAYBAR"
+    say "  integration  : $DET_INTEGRATION$([ "$TARGET" != "$DET_INTEGRATION" ] && printf '  (override: %s)' "$TARGET")"
+    local r
+    for r in "${DET_REASONS[@]+"${DET_REASONS[@]}"}"; do say "    - $r"; done
+    preflight
+    say "  binary dir   : $BINDIR $(case ":$PATH:" in *":$BINDIR:"*) echo '(in PATH)';; *) echo '(NOT in PATH)';; esac)"
+    say "  terminal     : $(find_terminal || echo 'none found')"
+    if [ "${#MISSING_REQUIRED[@]}" -gt 0 ]; then
+        say "  missing required: ${MISSING_REQUIRED[*]}"
+        say "    $(install_hint "${MISSING_REQUIRED[@]}")"
+    else
+        say "  required deps: ok (mpv, yt-dlp)"
+    fi
+    for r in "${MISSING_OPTIONAL[@]+"${MISSING_OPTIONAL[@]}"}"; do say "  optional missing: $r"; done
+    manifest_load
+    if [ -f "$MANIFEST" ]; then
+        say "  installed    : version ${MF_VERSION:-?}, integrations: $(printf '%s ' "${MF_INTS[@]+"${MF_INTS[@]}"}" | sed 's/|[^ ]*//g')"
+    else
+        say "  installed    : no manifest found"
+    fi
+}
+
+emit_json() { # status exit
+    [ "$JSON" = 1 ] || return 0
+    local e first=1
+    printf '{\n  "status": "%s",\n  "exit_code": %s,\n  "dry_run": %s,\n  "distribution": "%s",\n  "architecture": "%s",\n' \
+        "$1" "$2" "$(json_bool "$DRY_RUN")" "$(json_escape "$DISTRO_ID")" "$(json_escape "$ARCH")"
+    printf '  "session": "%s",\n  "desktop": "%s",\n  "detected_integration": "%s",\n  "integration": "%s",\n' \
+        "$DET_SESSION" "$DET_DESKTOP" "$DET_INTEGRATION" "$TARGET"
+    printf '  "omarchy": %s,\n  "waybar_running": %s,\n' "$(json_bool "$DET_OMARCHY")" "$(json_bool "$DET_WAYBAR")"
+    printf '  "reasons": %s,\n' "$(json_array_of_strings "${DET_REASONS[@]+"${DET_REASONS[@]}"}")"
+    if [ "$DOCTOR" = 1 ]; then
+        printf '  "missing_required": %s,\n  "missing_optional": %s\n}\n' \
+            "$(json_array_of_strings "${MISSING_REQUIRED[@]+"${MISSING_REQUIRED[@]}"}")" \
+            "$(json_array_of_strings "${MISSING_OPTIONAL[@]+"${MISSING_OPTIONAL[@]}"}")"
+        return 0
+    fi
+    printf '  "core": {"installed": %s, "path": "%s"},\n' "$(json_bool "${CORE_INSTALLED:-0}")" "$(json_escape "$BINDIR/ytm-rs")"
+    printf '  "state": {"installed": %s, "registered": %s, "enabled": %s, "added_to_panel": %s, "needs_relogin": %s, "manual_action_required": %s},\n' \
+        "$(json_bool "$INT_INSTALLED")" "$(json_bool "$INT_REGISTERED")" "$(json_bool "$INT_ENABLED")" \
+        "$(json_bool "$INT_PANEL")" "$(json_bool "$INT_RELOGIN")" "$(json_bool "$INT_MANUAL")"
+    printf '  "plan": %s,\n  "pending": %s,\n  "warnings": %s\n}\n' \
+        "$(json_array_of_strings "${PLAN[@]+"${PLAN[@]}"}")" \
+        "$(json_array_of_strings "${PENDING[@]+"${PENDING[@]}"}")" \
+        "$(json_array_of_strings "${WARNINGS[@]+"${WARNINGS[@]}"}")"
+}
+
+reset_flags
+
+if [ "$DOCTOR" = 1 ]; then
+    print_doctor
+    emit_json ok 0
+    exit 0
+fi
+
+# --- plan -----------------------------------------------------------------------------------
+build_plan() {
+    PLAN=()
+    plan_add "detection: desktop=$DET_DESKTOP session=$DET_SESSION -> integration '$DET_INTEGRATION'${DESKTOP_OPT:+ (requested: $DESKTOP_OPT)}"
+    plan_add "core: build with 'cargo build --release --locked' (not as root) and install $BINDIR/ytm-rs"
+    plan_add "core: desktop entry -> $APPDIR/ytm-rs.desktop, icon -> $ICONDIR/ytm-rs.svg"
+    "adapter_${TARGET}_plan"
+    plan_add "manifest: $MANIFEST (paths, checksums, integration state; no secrets)"
+    if [ -n "$DESTDIR" ]; then plan_add "DESTDIR=$DESTDIR: package build, nothing is activated"; fi
+}
+
+build_plan
+if [ "$(id -u)" = 0 ] && [ -z "$DESTDIR" ] && [ "$DRY_RUN" = 0 ]; then
+    die "do not run the per-user installer as root (use DESTDIR for packaging)"
+fi
+if [ -n "$DESTDIR" ] && [ "$TARGET" != none ] && [ "$ACTIVATE" = yes ]; then
+    warn "--activate is ignored with DESTDIR"
+fi
+
+preflight
+say "ytm-rs install plan"
+for line in "${PLAN[@]}"; do say "  - $line"; done
+if [ "${#MISSING_REQUIRED[@]}" -gt 0 ]; then
+    warn "missing required dependencies: ${MISSING_REQUIRED[*]} — $(install_hint "${MISSING_REQUIRED[@]}")"
+fi
+for m in "${MISSING_OPTIONAL[@]+"${MISSING_OPTIONAL[@]}"}"; do say "  optional: $m"; done
+
+if [ "$DRY_RUN" = 1 ]; then
+    say "dry run: nothing was written, built, downloaded or activated"
+    emit_json ok 0
+    exit 0
+fi
+
+# --- execute --------------------------------------------------------------------------------
+acquire_install_lock
+VERSION="$(core_version)"
+CORE_INSTALLED=0
+journal_init
+trap 'rc=$?; if [ $rc -ne 0 ] && [ "${COMMITTED:-0}" = 0 ]; then rollback; printf "error: install failed, own files were restored\n" >&2; fi' EXIT
+
+if [ "$SKIP_BUILD" = 0 ] && [ "$NO_CORE" = 0 ]; then
+    say "building core..."
+    (cd "$ROOT" && ./bin/build) >&2
+fi
+manifest_load
+mkdir -p "$STATEDIR"
+if [ "$NO_CORE" = 0 ]; then
+    BUILT_BIN="${YTM_BUILT_BINARY:-$ROOT/build/ytm-rs}"
+    [ -x "$BUILT_BIN" ] || die "$BUILT_BIN not found (run bin/build or drop --skip-build)"
+
+
+    commit_file "$BUILT_BIN" "$BINDIR/ytm-rs" 755
+    mf_record_file core "$BINDIR/ytm-rs"
+
+    stage="$(mktemp -d)"
+    if [ -z "$DESTDIR" ]; then
+        case "$BINDIR" in *[[:space:]]* | *'%'* | *'"'*) die "BINDIR contains characters not allowed in a desktop entry Exec: $BINDIR" ;; esac
+        sed "s|^Exec=ytm-rs |Exec=$BINDIR/ytm-rs |" "$ROOT/packaging/common/ytm-rs.desktop" >"$stage/ytm-rs.desktop"
+    else
+        cp "$ROOT/packaging/common/ytm-rs.desktop" "$stage/ytm-rs.desktop"
+    fi
+    commit_file "$stage/ytm-rs.desktop" "$APPDIR/ytm-rs.desktop" 644; mf_record_file core "$APPDIR/ytm-rs.desktop"
+    commit_file "$ROOT/packaging/common/ytm-rs.svg" "$ICONDIR/ytm-rs.svg" 644; mf_record_file core "$ICONDIR/ytm-rs.svg"
+    rm -rf "$stage"
+    CORE_INSTALLED=1
+
+    "$BINDIR/ytm-rs" --version >/dev/null 2>&1 || [ -n "$DESTDIR" ] || warn "the installed binary did not answer --version"
+
+fi
+
+EXIT_CODE=0
+if [ "$TARGET" != none ]; then
+    if "adapter_${TARGET}_install"; then
+        case "$TARGET" in
+            waybar | kde | cosmic)
+                # No official automatic mechanism exists: "activation" only explains the manual step.
+                "adapter_${TARGET}_activate" ;;
+            *)
+                if should_activate "$TARGET"; then
+                    "adapter_${TARGET}_activate"
+                elif [ "$INT_REGISTERED" = 1 ]; then
+                    INT_MANUAL=1
+                    pending "$TARGET: registered but not enabled (experimental integrations are only enabled with --activate); re-run: bin/install --desktop $TARGET --activate"
+                fi ;;
+        esac
+    else
+        EXIT_CODE=$EX_PARTIAL
+        warn "integration '$TARGET' was not installed: ${INCOMPAT:-unknown error}. The core is installed and usable."
+    fi
+fi
+exp=0; is_experimental "$TARGET" && exp=1
+mf_set_integration "$TARGET" "$INT_INSTALLED" "$INT_REGISTERED" "$INT_ENABLED" "$INT_PANEL" "$INT_RELOGIN" "$INT_MANUAL" "$exp"
+
+if [ -z "$DESTDIR" ]; then
+    manifest_write "$VERSION"
+    update-desktop-database "$APPDIR" >/dev/null 2>&1 || true
+    gtk-update-icon-cache -q "$DATADIR/icons/hicolor" >/dev/null 2>&1 || true
+    case ":$PATH:" in *":$BINDIR:"*) ;; *) warn "$BINDIR is not in PATH: desktop integrations use absolute paths but your shell will not find 'ytm-rs'" ;; esac
+    if proc_running ytm-rs && pgrep -af 'ytm-rs daemon' >/dev/null 2>&1; then
+        pending "a ytm-rs daemon is running with the previous binary; it was not touched. Quit it (stop playback first if you wish) to load the new one."
+    fi
+fi
+COMMITTED=1
+
+say ""
+say "ytm-rs ${VERSION} installed: core=yes integration=$TARGET installed=$(json_bool "$INT_INSTALLED") registered=$(json_bool "$INT_REGISTERED") enabled=$(json_bool "$INT_ENABLED") needs_relogin=$(json_bool "$INT_RELOGIN")"
+if is_experimental "$TARGET"; then say "  note: the $TARGET integration is EXPERIMENTAL (not yet validated on a real desktop)."; fi
+for p in "${PENDING[@]+"${PENDING[@]}"}"; do say "  pending: $p"; done
+emit_json "$([ "$EXIT_CODE" = 0 ] && echo ok || echo partial)" "$EXIT_CODE"
+exit "$EXIT_CODE"

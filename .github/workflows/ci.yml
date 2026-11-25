@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+# No job talks to YouTube or to a real account: playback and InnerTube are exercised through unit
+# tests and fixtures only. The live tests in tests/integration_tests.rs are not run here.
+jobs:
+  core:
+    name: Core (fmt, clippy, tests, locked build)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
+      - name: System packages (D-Bus daemon for the private-bus tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dbus libasound2-dev pkg-config
+      - run: cargo fmt --check
+      - name: "Clippy (reported, not yet denied; the code base has older warnings)"
+        run: cargo clippy --locked --all-targets
+      - name: Unit tests and the D-Bus service tests on a private bus
+        run: cargo test --locked --lib --bins --test dbus_service
+      - name: Release build, locked
+        run: cargo build --release --locked
+      - name: The core must not depend on any applet toolkit
+        run: |
+          if cargo tree --locked | grep -Ei 'libcosmic|iced|gtk|qt[0-9]|zbus_xml'; then
+            echo "core pulled in a graphical toolkit"; exit 1
+          fi
+
+  installer:
+    name: Installer, desktop files, shell
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck desktop-file-utils util-linux
+      - name: shellcheck
+        run: shellcheck -x -e SC1091 bin/install bin/uninstall bin/lib/*.sh tests/installer/run.sh packaging/deb/build.sh
+      - name: Desktop files
+        run: desktop-file-validate packaging/common/ytm-rs.desktop applets/cosmic/data/*.desktop
+      - name: Installer tests (throw-away HOME, fake desktop tools)
+        run: tests/installer/run.sh
+
+  applets-js:
+    name: GNOME extension and KDE plasmoid logic
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gettext jq libxml2-utils
+      - run: applets/gnome/build.sh check
+      - run: node --test applets/kde/tests/*.test.mjs
+      - run: jq . applets/kde/package/metadata.json applets/gnome/metadata.json applets/omarchy/*/manifest.json >/dev/null
+      - run: xmllint --noout applets/kde/package/contents/config/main.xml docs/desktop/io.github.jeansbitencourt.YtmRs.Player1.xml
+
+  cosmic:
+    name: COSMIC applet (separate lockfile)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
+        with:
+          workspaces: |
+            applets/cosmic
+            applets/cosmic/protocol
+      - name: System packages for libcosmic
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dbus pkg-config libwayland-dev libxkbcommon-dev \
+            libfontconfig-dev libfreetype-dev libinput-dev libudev-dev libseat-dev libgbm-dev libegl-dev libssl-dev just
+      - name: Protocol crate tests (no graphics)
+        run: cd applets/cosmic/protocol && cargo test --locked
+      - name: Applet build
+        run: cd applets/cosmic && cargo build --locked
+      - name: Applet D-Bus watcher test on a private bus
+        run: cd applets/cosmic && dbus-run-session -- cargo test --locked "dbus::"

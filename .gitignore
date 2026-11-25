@@ -1,8 +1,12 @@
 /target/
 /build/
-/pkgbuild/pkg/
-/pkgbuild/src/
-/pkgbuild/ytm-rs-*.pkg.tar.*
+/packaging/arch/pkg/
+/packaging/arch/src/
+/packaging/arch/*.pkg.tar.*
+/packaging/deb/out/
+/applets/*/target/
+/applets/*/dist/
+/applets/cosmic/protocol/target/
 *.sock
 *.db
 *.log

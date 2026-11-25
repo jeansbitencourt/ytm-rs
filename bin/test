@@ -6,7 +6,19 @@ cd "$ROOT"
 
 CARGO_BIN="$HOME/.cargo/bin/cargo"
 if [ ! -x "$CARGO_BIN" ]; then
-    CARGO_BIN="$(which cargo 2>/dev/null || true)"
+    CARGO_BIN="$(command -v cargo 2>/dev/null || true)"
 fi
 
-"$CARGO_BIN" test --all-targets
+# Core: unit tests, the D-Bus service on a private bus. The live YouTube tests in
+# tests/integration_tests.rs need network (and optionally your account): run them with
+# `cargo test --test integration_tests`.
+"$CARGO_BIN" test --locked --lib --bins --test dbus_service
+
+# Installer (throw-away HOME, fake desktop tools).
+bash tests/installer/run.sh
+
+# Applet logic, when node is available.
+if command -v node >/dev/null 2>&1; then
+    node --test applets/gnome/tests/*.test.mjs
+    node --test applets/kde/tests/*.test.mjs
+fi
