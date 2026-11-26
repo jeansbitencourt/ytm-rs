@@ -107,7 +107,7 @@ pub fn open_tui(config: &AppConfig, options: LaunchOptions) -> LaunchOutcome {
 fn program_argv() -> Vec<String> {
     // Prefer the exact binary that is running so a launcher started by the desktop does not
     // depend on `PATH` containing ~/.local/bin; fall back to the plain name.
-    let exe = std::env::current_exe()
+    let exe = super::current_exe_path()
         .ok()
         .filter(|path| path.is_file())
         .map(|path| path.to_string_lossy().into_owned());

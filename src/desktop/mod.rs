@@ -31,3 +31,52 @@ pub fn which(cmd: &str) -> bool {
         .map(|path| std::env::split_paths(&path).any(|dir| is_exec(&dir.join(cmd))))
         .unwrap_or(false)
 }
+
+/// Path of the running executable, tolerant of in-place upgrades.
+///
+/// After the installer replaces `~/.local/bin/ytm-rs`, an already running process sees its own
+/// executable as `".../ytm-rs (deleted)"`. Use the same path without that suffix, which now holds
+/// the upgraded binary, so a running TUI can still restart the daemon after an upgrade.
+pub fn current_exe_path() -> std::io::Result<std::path::PathBuf> {
+    let exe = std::env::current_exe()?;
+    Ok(strip_deleted_suffix(exe))
+}
+
+fn strip_deleted_suffix(exe: std::path::PathBuf) -> std::path::PathBuf {
+    const SUFFIX: &str = " (deleted)";
+    if let Some(text) = exe.to_str() {
+        if let Some(stripped) = text.strip_suffix(SUFFIX) {
+            let candidate = std::path::PathBuf::from(stripped);
+            if candidate.is_file() {
+                return candidate;
+            }
+        }
+    }
+    exe
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deleted_suffix_is_stripped_only_when_the_replacement_exists() {
+        let dir = std::env::temp_dir().join(format!("ytm-exe-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("ytm-rs");
+        std::fs::write(&exe, "x").unwrap();
+        let deleted = std::path::PathBuf::from(format!("{} (deleted)", exe.display()));
+        assert_eq!(strip_deleted_suffix(deleted), exe);
+
+        std::fs::remove_file(&exe).unwrap();
+        let gone = std::path::PathBuf::from(format!("{} (deleted)", exe.display()));
+        assert_eq!(
+            strip_deleted_suffix(gone.clone()),
+            gone,
+            "no replacement: keep as is"
+        );
+        let plain = dir.join("plain");
+        assert_eq!(strip_deleted_suffix(plain.clone()), plain);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}

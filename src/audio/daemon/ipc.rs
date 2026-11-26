@@ -277,7 +277,7 @@ pub async fn ensure_daemon_running(config: &AppConfig) -> Result<()> {
     }
 
     if !super::lock::daemon_lock_held(config) {
-        let current_exe = std::env::current_exe()?;
+        let current_exe = crate::desktop::current_exe_path()?;
         info!("Spawning background daemon: {:?}", current_exe);
 
         #[cfg(unix)]
