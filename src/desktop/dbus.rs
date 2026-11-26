@@ -27,19 +27,63 @@ pub const MPRIS_PATH: &str = "/org/mpris/MediaPlayer2";
 
 pub type Launcher = Arc<dyn Fn() -> Result<(), String> + Send + Sync>;
 
-#[derive(Debug, DBusError)]
-#[zbus(prefix = "io.github.jeansbitencourt.YtmRs.Error")]
+/// Errors of the private API. Hand-written (instead of `#[derive(DBusError)]`) because the derive
+/// always joins a single prefix with the variant name, and `InvalidArgs` must keep the standard
+/// `org.freedesktop.DBus.Error` name while the others live under the project's own namespace.
+#[derive(Debug)]
 pub enum YtmError {
-    #[zbus(error)]
-    ZBus(zbus::Error),
     /// The command channel of the daemon is full; retry later.
     QueueFull(String),
     /// The operation does not apply right now (e.g. liking without a track).
     Unavailable(String),
     Failed(String),
-    /// Standard D-Bus name, as documented in the API contract.
-    #[zbus(name = "org.freedesktop.DBus.Error.InvalidArgs")]
+    /// Standard `org.freedesktop.DBus.Error.InvalidArgs`.
     InvalidArgs(String),
+}
+
+impl YtmError {
+    pub fn dbus_name(&self) -> &'static str {
+        match self {
+            Self::QueueFull(_) => "io.github.jeansbitencourt.YtmRs.Error.QueueFull",
+            Self::Unavailable(_) => "io.github.jeansbitencourt.YtmRs.Error.Unavailable",
+            Self::Failed(_) => "io.github.jeansbitencourt.YtmRs.Error.Failed",
+            Self::InvalidArgs(_) => "org.freedesktop.DBus.Error.InvalidArgs",
+        }
+    }
+
+    fn text(&self) -> &str {
+        match self {
+            Self::QueueFull(text)
+            | Self::Unavailable(text)
+            | Self::Failed(text)
+            | Self::InvalidArgs(text) => text,
+        }
+    }
+}
+
+impl std::fmt::Display for YtmError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.dbus_name(), self.text())
+    }
+}
+
+impl std::error::Error for YtmError {}
+
+impl DBusError for YtmError {
+    fn name(&self) -> zbus::names::ErrorName<'_> {
+        zbus::names::ErrorName::from_static_str_unchecked(self.dbus_name())
+    }
+
+    fn description(&self) -> Option<&str> {
+        Some(self.text())
+    }
+
+    fn create_reply(
+        &self,
+        call: &zbus::message::Header<'_>,
+    ) -> zbus::Result<zbus::message::Message> {
+        zbus::message::Message::error(call, self.name())?.build(&(self.text(),))
+    }
 }
 
 /// State shared by every exported interface.

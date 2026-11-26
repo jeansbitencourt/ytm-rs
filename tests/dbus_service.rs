@@ -125,6 +125,14 @@ async fn player(client: &Connection) -> Proxy<'static> {
     .unwrap()
 }
 
+/// The D-Bus error name of a failed call, exactly as sent on the wire.
+fn error_name(error: &zbus::Error) -> String {
+    match error {
+        zbus::Error::MethodError(name, _, _) => name.to_string(),
+        other => panic!("not a D-Bus method error: {other:?}"),
+    }
+}
+
 fn text(value: &OwnedValue) -> String {
     String::try_from(value.try_clone().unwrap()).unwrap()
 }
@@ -281,7 +289,10 @@ async fn no_track_means_no_false_capabilities() {
         .call_method("ToggleLike", &())
         .await
         .unwrap_err();
-    assert!(format!("{error}").contains("Error.Unavailable"), "{error}");
+    assert_eq!(
+        error_name(&error),
+        "io.github.jeansbitencourt.YtmRs.Error.Unavailable"
+    );
 }
 
 #[tokio::test]
@@ -348,7 +359,10 @@ async fn private_api_validates_input_and_reports_a_full_queue() {
     p.call_method("SetVolume", &(40u32)).await.unwrap();
     // Queue capacity is 1 and nobody consumed: the next command must fail loudly.
     let error = p.call_method("ToggleLike", &()).await.unwrap_err();
-    assert!(format!("{error}").contains("Error.QueueFull"), "{error}");
+    assert_eq!(
+        error_name(&error),
+        "io.github.jeansbitencourt.YtmRs.Error.QueueFull"
+    );
     assert_eq!(next_command(&mut h.rx).await, DaemonCommand::SetVolume(40));
     p.call_method("ToggleLike", &()).await.unwrap();
     assert_eq!(next_command(&mut h.rx).await, DaemonCommand::ToggleLike);
@@ -386,7 +400,10 @@ async fn open_tui_uses_the_launcher_and_surfaces_its_failure() {
         .call_method("OpenTui", &())
         .await
         .unwrap_err();
-    assert!(format!("{error}").contains("Error.Failed"), "{error}");
+    assert_eq!(
+        error_name(&error),
+        "io.github.jeansbitencourt.YtmRs.Error.Failed"
+    );
     assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
