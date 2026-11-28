@@ -6,8 +6,7 @@
 #   ./build.sh pack    create dist/<uuid>.shell-extension.zip
 #   ./build.sh clean   remove dist/
 #
-# Only node is needed for `check`; gnome-extensions, eslint, msgfmt, gjs,
-# dbus-run-session and zip are used when present and skipped otherwise.
+# `check` needs node; `pack` also requires msgfmt. Other integrations are optional.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -21,6 +20,26 @@ ZIP="$DIST/$UUID.shell-extension.zip"
 have() { command -v "$1" >/dev/null 2>&1; }
 note() { printf '%s\n' "$*" >&2; }
 die() { note "error: $*"; exit 1; }
+
+require_msgfmt_for_pack() {
+    have msgfmt && return
+
+    local install_command=""
+    if have apt; then
+        install_command="sudo apt install gettext"
+    elif have apt-get; then
+        install_command="sudo apt-get install gettext"
+    elif have dnf; then
+        install_command="sudo dnf install gettext"
+    elif have pacman; then
+        install_command="sudo pacman -S --needed gettext"
+    fi
+
+    if [[ -n "$install_command" ]]; then
+        die "msgfmt (gettext) is required for 'pack'. Install it with: $install_command"
+    fi
+    die "msgfmt (gettext) is required for 'pack'. Install the gettext package with your system package manager."
+}
 
 cmd_check() {
     have node || die "node is required for 'check'"
@@ -104,6 +123,7 @@ cmd_pack() {
         die "--test-shell-version must be a numeric GNOME Shell major version"
     fi
 
+    require_msgfmt_for_pack
     cmd_check
     mkdir -p "$DIST"
 
@@ -139,16 +159,12 @@ NODE
     else
         have zip || die "neither gnome-extensions nor zip is installed"
         note "== gnome-extensions not found: building the zip by hand"
-        if have msgfmt; then
-            local po lang
-            for po in po/*.po; do
-                lang="$(basename "$po" .po)"
-                mkdir -p "$stage/locale/$lang/LC_MESSAGES"
-                msgfmt -o "$stage/locale/$lang/LC_MESSAGES/$UUID.mo" "$po"
-            done
-        else
-            note "-- msgfmt not found: the zip will have no translations"
-        fi
+        local po lang
+        for po in po/*.po; do
+            lang="$(basename "$po" .po)"
+            mkdir -p "$stage/locale/$lang/LC_MESSAGES"
+            msgfmt -o "$stage/locale/$lang/LC_MESSAGES/$UUID.mo" "$po"
+        done
         (cd "$stage" && zip -q -r "$root/$ZIP" .)
     fi
     note "== $ZIP"

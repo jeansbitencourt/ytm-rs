@@ -30,24 +30,41 @@ gnome-extensions install --force dist/ytm-rs@jeansbitencourt.github.io.shell-ext
 gnome-extensions enable ytm-rs@jeansbitencourt.github.io
 ```
 
-`build.sh pack` usa `gnome-extensions pack` quando existir e, caso contrário, `zip`
-(+ `msgfmt` para as traduções).
+`build.sh pack` precisa de `msgfmt`, fornecido pelo pacote `gettext`, tanto com
+`gnome-extensions pack` quanto com o empacotamento alternativo via `zip`. Se o
+`msgfmt` não estiver no `PATH`, o comando para antes de empacotar e mostra uma dica
+de instalação para apt, dnf ou pacman. O build nunca instala pacotes do sistema.
 
-Para preparar o teste manual no GNOME Shell 51 antes de aprovar esse alvo, gere um
-pacote de teste com `./build.sh pack --test-shell-version 51`. O ZIP em `dist/`
-declara apenas `51` no `shell-version`; o `metadata.json` versionado não muda e
-continua sem declarar suporte ao 51. Esse pacote é somente para o teste do dono e
-não deve ser distribuído como versão suportada. Como o preflight do instalador usa
-o `metadata.json` versionado e deve recusar alvos ainda não aprovados, instale o
-pacote de teste diretamente com `gnome-extensions install --force` e habilite-o
-com `gnome-extensions enable`. Depois da aprovação do teste real, o alvo será
-adicionado ao `metadata.json` e o pacote normal poderá ser usado.
+Comandos de instalação sugeridos e verificação dos nomes dos pacotes:
+
+| Gerenciador | Comando sugerido | Situação do nome do pacote |
+| --- | --- | --- |
+| apt | `sudo apt install gettext` | Não verificado em Ubuntu 26.10; aguarda o teste do `pack` pelo dono com `gettext` instalado |
+| dnf | `sudo dnf install gettext` | Verificado em Fedora 45 |
+| pacman | `sudo pacman -S --needed gettext` | Verificado no pacote atual do Arch Linux |
+
+O nome `gettext` está verificado nas listas oficiais de arquivos do
+[Fedora 45](https://packages.fedoraproject.org/pkgs/gettext/gettext/fedora-45.html)
+e [Arch Linux](https://archlinux.org/packages/core/x86_64/gettext/files/). A dica para
+Ubuntu 26.10 só será marcada como verificada depois que `pack` passar no notebook do
+dono com `gettext` instalado. Outros lançamentos não foram verificados.
+
+Para preparar o teste manual de um alvo ainda não aprovado, por exemplo GNOME Shell
+50 ou 51, gere um ZIP de teste com `--test-shell-version`. O ZIP declara apenas a
+versão escolhida em `shell-version`; o `metadata.json` versionado não muda e
+continua declarando somente 45–49. Esses pacotes servem apenas para o teste do dono
+e não devem ser distribuídos como versões suportadas. Como o preflight do instalador
+usa o `metadata.json` versionado e deve recusar alvos ainda não aprovados, instale o
+ZIP de teste diretamente com `gnome-extensions install --force` e habilite-o com
+`gnome-extensions enable`.
 
 ```sh
-./build.sh pack --test-shell-version 51
+./build.sh pack --test-shell-version 50
 gnome-extensions install --force dist/ytm-rs@jeansbitencourt.github.io.shell-extension.zip
 gnome-extensions enable ytm-rs@jeansbitencourt.github.io
 ```
+
+Para testar o GNOME Shell 51, troque `50` por `51` no comando `pack`.
 
 Em **Wayland** o GNOME Shell só descobre extensões novas no início da sessão: se o
 `enable` disser que a extensão não existe, **encerre a sessão e entre novamente**. Não
@@ -65,6 +82,9 @@ validação de compatibilidade do Shell.
 ./build.sh check   # sintaxe, testes node, msgfmt, smoke test D-Bus com gjs (o que existir)
 ./build.sh pot     # regenera po/*.pot e faz msgmerge nos .po
 ```
+
+`check` valida os arquivos `.po` quando `msgfmt` estiver disponível; `pack` exige
+`msgfmt` para gerar as traduções incluídas no ZIP.
 
 Arquivos:
 

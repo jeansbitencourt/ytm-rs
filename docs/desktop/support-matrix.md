@@ -9,7 +9,7 @@ and **do not count** as support. Versions below are targets, not certifications.
 | Hyprland / sway + Waybar | `applets/waybar` snippets | No Waybar here | `ctl waybar` JSON (incl. `class`/`alt`), stale handling, installer never touches Waybar config |
 | GNOME (Ubuntu, Fedora) | `applets/gnome` extension | **No** | client logic against a fake daemon under `gjs`; shell-stub tests under node |
 | KDE Plasma 6 (Fedora KDE, Kubuntu) | `applets/kde` plasmoid | **No** | pure-logic node tests, metadata/XML validity, package layout |
-| COSMIC (Pop!_OS) | `applets/cosmic` applet | **No** | builds with libcosmic (rev pinned in `Cargo.toml`), protocol tests, D-Bus watcher vs a mock |
+| COSMIC (Ubuntu 26.10, COSMIC 1.12.0) | `applets/cosmic` applet | **Yes** — owner reported applet visible in the panel applet list and TUI working | builds with libcosmic (rev pinned in `Cargo.toml`), protocol tests, D-Bus watcher vs a mock |
 | SSH / TTY / other desktops | core only | core + MPRIS + CLI exercised under a private session bus | no panel file is ever written |
 
 Status of the integrations in the installer: Omarchy and Waybar are not marked experimental; GNOME,
@@ -17,10 +17,12 @@ KDE and COSMIC are, and are never enabled without `--activate`.
 
 ## Known gaps
 
-* No GNOME/KDE/COSMIC session, Ubuntu/Fedora/Pop!_OS machine, `playerctl`, `waybar`, `kpackagetool6`,
-  `gnome-extensions`, `rpmbuild` or `dpkg-deb` was available. The KDE `kpackagetool6` flags, Plasma 6
-  QML module names, the GNOME Shell API usage and COSMIC's per-user applet discovery are from
-  documentation/memory and must be validated on real systems.
+* No GNOME/KDE session, `playerctl`, `waybar`, `kpackagetool6`, `gnome-extensions`, `rpmbuild` or
+  `dpkg-deb` was available. The KDE `kpackagetool6` flags, Plasma 6 QML module names and GNOME Shell
+  API usage remain unvalidated in real sessions. COSMIC was tested only on Ubuntu 26.10 with
+  COSMIC 1.12.0; the applet appeared in the panel applet list and its TUI action worked, but package
+  names installed for its build prerequisites were not reported. Covers appeared as blocks in the
+  terminals tested (owner report; cause not isolated).
 * DEB and RPM packaging is unexecuted.
 * Per-desktop terminal argv is verified for `foot` only (`--help` checked); the other terminals follow
   their documented flags.

@@ -1,6 +1,6 @@
 # YTM-RS COSMIC applet (EXPERIMENTAL)
 
-> **Status: experimental. Not tested on a real COSMIC session.** Read "What has and has not been validated" below before relying on any of this.
+> **Status: experimental. A real-session test was reported on Ubuntu 26.10 with COSMIC 1.12.0.** Read "What has and has not been validated" below before relying on any of this.
 
 Native panel applet for COSMIC (Pop!_OS), written with `libcosmic`. It only talks to the YTM-RS daemon over the D-Bus session bus (private API plus MPRIS, see `docs/desktop/dbus-api.md`). It does not run MPV and does not touch cookies or authentication.
 
@@ -46,6 +46,7 @@ checks these prerequisites; it never installs system packages or runs `sudo`.
 | Arch Linux (verified on this build host) | `pkgconf` | `libxkbcommon` | `sudo pacman -S --needed pkgconf libxkbcommon` |
 | Debian 13 (Trixie, verified) | `pkgconf` | `libxkbcommon-dev` | `sudo apt install pkgconf libxkbcommon-dev` |
 | Fedora 45 (verified) | `pkgconf-pkg-config` | `libxkbcommon-devel` | `sudo dnf install pkgconf-pkg-config libxkbcommon-devel` |
+| Ubuntu 26.10 (real-session test; installed package names not reported) | not verified | not verified | not verified |
 | Other apt / dnf releases | not verified | not verified | Check which packages provide `pkg-config` and `xkbcommon.pc` for that release. |
 | zypper distributions | not verified | not verified | Check which packages provide `pkg-config` and `xkbcommon.pc` for that distribution. |
 
@@ -94,12 +95,18 @@ Validated (on a Linux dev machine, not COSMIC):
 - `dbus-run-session -- cargo test --locked dbus::`: the D-Bus watcher against a **mock** daemon on a private bus (offline -> connecting -> `GetState` -> `StateChanged` -> `ToggleLike` -> name released).
 - The core `cargo build --locked` does not resolve libcosmic (`Cargo.lock` of the core has no libcosmic).
 
+The owner reported a real-session test on Ubuntu 26.10 with COSMIC 1.12.0: the applet
+appeared in the panel applet list and its TUI action worked. The exact package names
+installed for the applet build prerequisites were not reported, so they remain
+unverified for Ubuntu 26.10.
+
 NOT validated:
 
-- Running inside a real COSMIC panel (popup placement, sizing, tooltip, theme, DPI, panel restart).
+- Other panel behavior in a real COSMIC session (popup placement, sizing, tooltip, theme, DPI, panel restart).
 - Per-user desktop-entry discovery by the panel (see Install).
 - The real YTM-RS daemon (only a mock of the documented contract), real MPRIS controls, seek via `SetPosition`.
-- Cover rendering with real covers (decoding is libcosmic/iced's; webp covers will show the placeholder).
+- Detailed cover rendering across formats; covers appeared as blocks in the terminals tested
+  (owner report; cause not isolated), and webp covers show the placeholder.
 - Keyboard navigation and screen-reader labels (labels/tooltips are set, behaviour untested).
 - Icon-theme names used in the popup (`media-playback-start-symbolic`, ...) exist in the COSMIC icon theme.
 - `justfile` (`just` is not installed on the dev machine; the commands in "Install" are the tested-by-reading equivalent).

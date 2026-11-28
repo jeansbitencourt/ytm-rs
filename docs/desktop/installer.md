@@ -48,6 +48,7 @@ prints commands; it never runs them or invokes `sudo`.
 | Arch Linux (checked on the build host) | `pkgconf` | `libxkbcommon` | `sudo pacman -S --needed pkgconf libxkbcommon` |
 | Debian 13 (Trixie, verified) | `pkgconf` | `libxkbcommon-dev` | `sudo apt install pkgconf libxkbcommon-dev` |
 | Fedora 45 (verified) | `pkgconf-pkg-config` | `libxkbcommon-devel` | `sudo dnf install pkgconf-pkg-config libxkbcommon-devel` |
+| Ubuntu 26.10 (real COSMIC session test; installed package names not reported) | **not verified** | **not verified** | **not verified** |
 | Other apt / dnf releases | **not verified** | **not verified** | Check the packages for that release before installing. |
 | zypper distributions | **not verified** | **not verified** | Check the packages for that distribution before installing. |
 
