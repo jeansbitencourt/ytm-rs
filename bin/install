@@ -82,13 +82,19 @@ core_version() { sed -n 's/^version = "\([^"]*\)".*/\1/p' "$ROOT/Cargo.toml" | h
 # --- preflight ------------------------------------------------------------------------------
 MISSING_REQUIRED=()
 MISSING_OPTIONAL=()
+MISSING_INTEGRATION=()
 preflight() {
     MISSING_REQUIRED=(); MISSING_OPTIONAL=()
+    MISSING_INTEGRATION=()
     have mpv || MISSING_REQUIRED+=("mpv")
     have yt-dlp || MISSING_REQUIRED+=("yt-dlp")
     { have deno || have node || have bun; } || MISSING_OPTIONAL+=("deno (JS runtime recommended by yt-dlp)")
     dbus_session_available || MISSING_OPTIONAL+=("a D-Bus session bus (MPRIS and applets need it; the core works without)")
     find_terminal >/dev/null || MISSING_OPTIONAL+=("a terminal emulator")
+    if [ "$TARGET" = cosmic ]; then
+        cosmic_check_preflight
+        MISSING_INTEGRATION=("${COSMIC_MISSING_ITEMS[@]+"${COSMIC_MISSING_ITEMS[@]}"}")
+    fi
 }
 
 print_doctor() {
@@ -112,6 +118,20 @@ print_doctor() {
         say "  required deps: ok (mpv, yt-dlp)"
     fi
     for r in "${MISSING_OPTIONAL[@]+"${MISSING_OPTIONAL[@]}"}"; do say "  optional missing: $r"; done
+    if [ "$TARGET" = cosmic ]; then
+        if [ "${#MISSING_INTEGRATION[@]}" -gt 0 ]; then
+            say "  missing COSMIC build dependencies: ${MISSING_INTEGRATION[*]}"
+            say "    suggested command: $(cosmic_install_hint)"
+            local package_note
+            package_note="$(cosmic_package_verification_note)"
+            [ -z "$package_note" ] || say "    $package_note"
+            if [ "$COSMIC_BUILD_REQUIRED" = 0 ]; then
+                say "    an existing applet binary means this install does not need to rebuild it"
+            fi
+        else
+            say "  COSMIC build dependencies: ok (pkg-config module xkbcommon)"
+        fi
+    fi
     manifest_load
     if [ -f "$MANIFEST" ]; then
         say "  installed    : version ${MF_VERSION:-?}, integrations: $(printf '%s ' "${MF_INTS[@]+"${MF_INTS[@]}"}" | sed 's/|[^ ]*//g')"
@@ -130,9 +150,10 @@ emit_json() { # status exit
     printf '  "omarchy": %s,\n  "waybar_running": %s,\n' "$(json_bool "$DET_OMARCHY")" "$(json_bool "$DET_WAYBAR")"
     printf '  "reasons": %s,\n' "$(json_array_of_strings "${DET_REASONS[@]+"${DET_REASONS[@]}"}")"
     if [ "$DOCTOR" = 1 ]; then
-        printf '  "missing_required": %s,\n  "missing_optional": %s\n}\n' \
+        printf '  "missing_required": %s,\n  "missing_optional": %s,\n  "missing_integration": %s\n}\n' \
             "$(json_array_of_strings "${MISSING_REQUIRED[@]+"${MISSING_REQUIRED[@]}"}")" \
-            "$(json_array_of_strings "${MISSING_OPTIONAL[@]+"${MISSING_OPTIONAL[@]}"}")"
+            "$(json_array_of_strings "${MISSING_OPTIONAL[@]+"${MISSING_OPTIONAL[@]}"}")" \
+            "$(json_array_of_strings "${MISSING_INTEGRATION[@]+"${MISSING_INTEGRATION[@]}"}")"
         return 0
     fi
     printf '  "core": {"installed": %s, "path": "%s"},\n' "$(json_bool "${CORE_INSTALLED:-0}")" "$(json_escape "$BINDIR/ytm-rs")"
@@ -179,6 +200,10 @@ if [ "${#MISSING_REQUIRED[@]}" -gt 0 ]; then
     warn "missing required dependencies: ${MISSING_REQUIRED[*]} — $(install_hint "${MISSING_REQUIRED[@]}")"
 fi
 for m in "${MISSING_OPTIONAL[@]+"${MISSING_OPTIONAL[@]}"}"; do say "  optional: $m"; done
+if [ "$TARGET" = cosmic ] && [ "$COSMIC_BUILD_REQUIRED" = 1 ] && [ "${#MISSING_INTEGRATION[@]}" -gt 0 ]; then
+    local_package_note="$(cosmic_package_verification_note)"
+    warn "missing COSMIC build dependencies: ${MISSING_INTEGRATION[*]} — suggested command: $(cosmic_install_hint). ${local_package_note}"
+fi
 
 if [ "$DRY_RUN" = 1 ]; then
     say "dry run: nothing was written, built, downloaded or activated"

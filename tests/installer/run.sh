@@ -32,6 +32,8 @@ exit 0
 EOS
     chmod +x "$FAKEBIN/$t"
 done
+printf '%s\n' '#!/bin/sh' 'echo "unexpected sudo $*" >>"${CALLS_LOG:-/dev/null}"' 'exit 99' >"$FAKEBIN/sudo"
+chmod +x "$FAKEBIN/sudo"
 
 # fresh_env NAME -> sets H (home) and env prefix in ENVV
 fresh_env() {
@@ -153,17 +155,68 @@ install --desktop kde >"$H/out.txt" 2>&1; rc=$?
 check "plasmoid installed (kpackagetool6 or per-user dir)" bash -c "grep -q kpackagetool6 '$CALLS' || test -f '$H/home/.local/share/plasma/plasmoids/io.github.jeansbitencourt.ytmrs/metadata.json'"
 grep -q "Add Widgets" "$H/out.txt" && ok "panel addition left manual" || bad "no manual panel instruction"
 
-echo "== cosmic: failure of the applet leaves a usable core (exit 2)"
-fresh_env cosmic
-mkdir -p "$WORK/failbin"; printf '#!/bin/sh\necho "fake cargo: failing on purpose" >&2\nexit 101\n' >"$WORK/failbin/cargo"; chmod +x "$WORK/failbin/cargo"
-env "${ENVV[@]}" PATH="$WORK/failbin:$FAKEBIN:/usr/bin:/bin" YTM_COSMIC_BIN="$WORK/does-not-exist" \
+echo "== cosmic: preflight diagnoses xkbcommon without installing packages"
+COSMIC_EMPTY_PC="$WORK/cosmic-empty-pc"; mkdir -p "$COSMIC_EMPTY_PC"
+COSMIC_TEST_PC="$WORK/cosmic-test-pc"; mkdir -p "$COSMIC_TEST_PC"
+printf '%s\n' 'prefix=/usr' 'exec_prefix=${prefix}' 'libdir=${prefix}/lib' 'includedir=${prefix}/include' \
+    'Name: xkbcommon' 'Description: installer test fixture' 'Version: 1.0' \
+    'Libs: -L${libdir} -lxkbcommon' 'Cflags: -I${includedir}' >"$COSMIC_TEST_PC/xkbcommon.pc"
+fresh_env cosmicdoctor
+env "${ENVV[@]}" PKG_CONFIG_LIBDIR="$COSMIC_EMPTY_PC" "$ROOT/bin/install" --doctor --json --desktop cosmic >"$H/out.txt" 2>&1; rc=$?
+[ $rc -eq 0 ] && grep -q '"missing_integration": \["xkbcommon (pkg-config module)"\]' "$H/out.txt" && ok "doctor reports missing xkbcommon" || bad "doctor did not report missing xkbcommon (rc=$rc)"
+grep -q 'sudo pacman -S --needed libxkbcommon' "$H/out.txt" && ok "doctor prints the Arch package hint" || bad "doctor package hint missing"
+grep -q 'unexpected sudo' "$CALLS" && bad "doctor ran sudo" || ok "doctor did not run sudo"
+fresh_env cosmicdoctorpresent
+env "${ENVV[@]}" CARGO_TARGET_DIR="$WORK/cosmic-doctor-target" PKG_CONFIG_LIBDIR="$COSMIC_TEST_PC" \
+    "$ROOT/bin/install" --doctor --desktop cosmic >"$H/out.txt" 2>&1; rc=$?
+[ $rc -eq 0 ] && grep -q 'COSMIC build dependencies: ok' "$H/out.txt" && ok "doctor accepts a present xkbcommon.pc" || bad "doctor rejected a present xkbcommon.pc (rc=$rc)"
+
+echo "== cosmic: missing xkbcommon skips applet build, keeps core and exits 2"
+COSMIC_BUILD_BIN="$WORK/cosmic-build-bin"; mkdir -p "$COSMIC_BUILD_BIN"
+printf '%s\n' '#!/bin/sh' 'echo "cargo $*" >>"$CARGO_CALLS_LOG"' \
+    'mkdir -p "$CARGO_TARGET_DIR/release"' \
+    'cp "$FAKE_COSMIC_BIN" "$CARGO_TARGET_DIR/release/ytm-rs-cosmic"' \
+    'chmod +x "$CARGO_TARGET_DIR/release/ytm-rs-cosmic"' >"$COSMIC_BUILD_BIN/cargo"
+chmod +x "$COSMIC_BUILD_BIN/cargo"
+fresh_env cosmicmissing
+rm -f "$WORK/cargo-called"
+env "${ENVV[@]}" PATH="$COSMIC_BUILD_BIN:$FAKEBIN:/usr/bin:/bin" CARGO_TARGET_DIR="$WORK/cosmic-missing-target" \
+    PKG_CONFIG_LIBDIR="$COSMIC_EMPTY_PC" CARGO_CALLS_LOG="$WORK/cargo-called" FAKE_COSMIC_BIN="$WORK/ytm-rs" \
     "$ROOT/bin/install" --skip-build --non-interactive --desktop cosmic >"$H/out.txt" 2>&1; rc=$?
-[ $rc -eq 2 ] && ok "exit 2" || bad "exit $rc"
+[ $rc -eq 2 ] && ok "missing library exits 2" || bad "missing library exit $rc"
 check "core installed anyway" test -x "$H/home/.local/bin/ytm-rs"
-echo "-- cosmic with a prebuilt applet"
+grep -q 'core=yes integration=cosmic installed=false' "$H/out.txt" && ok "summary reports core=yes" || bad "install summary did not report core=yes"
+grep -q 'missing COSMIC build dependencies: xkbcommon' "$H/out.txt" && ok "failure names xkbcommon" || bad "failure did not name xkbcommon"
+[ ! -e "$WORK/cargo-called" ] && ok "missing library prevented cargo from running" || bad "cargo ran despite missing library"
+grep -q 'unexpected sudo' "$CALLS" && bad "installer ran sudo" || ok "installer did not run sudo"
+
+echo "-- cosmic with a present xkbcommon.pc builds and installs the applet"
+fresh_env cosmicpresent
+rm -rf "$WORK/cosmic-present-target"; rm -f "$WORK/cargo-called"
+env "${ENVV[@]}" PATH="$COSMIC_BUILD_BIN:$FAKEBIN:/usr/bin:/bin" CARGO_TARGET_DIR="$WORK/cosmic-present-target" \
+    PKG_CONFIG_LIBDIR="$COSMIC_TEST_PC" CARGO_CALLS_LOG="$WORK/cargo-called" FAKE_COSMIC_BIN="$WORK/ytm-rs" \
+    "$ROOT/bin/install" --skip-build --non-interactive --desktop cosmic >"$H/out.txt" 2>&1; rc=$?
+[ $rc -eq 0 ] && ok "present library allows installation" || bad "present library install exit $rc ($(tail -3 "$H/out.txt"))"
+check "cargo built the applet" grep -q '^cargo build --release --locked$' "$WORK/cargo-called"
+check "built applet installed" test -x "$H/home/.local/bin/ytm-rs-cosmic"
+
+echo "-- cosmic applet build failure still leaves a usable core"
+mkdir -p "$WORK/fail-cargo-bin"
+printf '%s\n' '#!/bin/sh' 'echo "cargo $*" >>"$CARGO_CALLS_LOG"' 'echo "fake cargo: failing on purpose" >&2' 'exit 101' >"$WORK/fail-cargo-bin/cargo"
+chmod +x "$WORK/fail-cargo-bin/cargo"
+fresh_env cosmicbuildfailure
+rm -f "$WORK/cargo-called"
+env "${ENVV[@]}" PATH="$WORK/fail-cargo-bin:$FAKEBIN:/usr/bin:/bin" CARGO_TARGET_DIR="$WORK/cosmic-fail-target" \
+    PKG_CONFIG_LIBDIR="$COSMIC_TEST_PC" CARGO_CALLS_LOG="$WORK/cargo-called" \
+    "$ROOT/bin/install" --skip-build --non-interactive --desktop cosmic >"$H/out.txt" 2>&1; rc=$?
+[ $rc -eq 2 ] && ok "failed applet build exits 2" || bad "failed applet build exit $rc"
+check "core remains usable after applet build failure" test -x "$H/home/.local/bin/ytm-rs"
+
+echo "-- cosmic with a prebuilt applet does not need build libraries"
 fresh_env cosmic2
 cp "$WORK/ytm-rs" "$WORK/cosmic-bin"
-env "${ENVV[@]}" YTM_COSMIC_BIN="$WORK/cosmic-bin" "$ROOT/bin/install" --skip-build --non-interactive --desktop cosmic >/dev/null 2>&1; rc=$?
+env "${ENVV[@]}" PKG_CONFIG_LIBDIR="$COSMIC_EMPTY_PC" YTM_COSMIC_BIN="$WORK/cosmic-bin" \
+    "$ROOT/bin/install" --skip-build --non-interactive --desktop cosmic >/dev/null 2>&1; rc=$?
 [ $rc -eq 0 ] && ok "exit 0" || bad "exit $rc"
 check "applet binary + desktop entry installed" bash -c "test -x '$H/home/.local/bin/ytm-rs-cosmic' && grep -q 'X-CosmicApplet=true' '$H/home/.local/share/applications/io.github.jeansbitencourt.YtmRsApplet.desktop'"
 

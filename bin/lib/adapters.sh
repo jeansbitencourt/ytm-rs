@@ -218,17 +218,151 @@ adapter_kde_deactivate() {
 
 # --- cosmic ---------------------------------------------------------------------------------
 COSMIC_BIN_NAME="ytm-rs-cosmic"
+COSMIC_BUILD_PKG_CONFIG_MODULES=(xkbcommon)
+COSMIC_MISSING_PKG_CONFIG=0
+COSMIC_MISSING_MODULES=()
+COSMIC_MISSING_ITEMS=()
+COSMIC_BUILD_REQUIRED=0
+
+cosmic_target_dir() {
+    if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+        case "$CARGO_TARGET_DIR" in
+            /*) printf '%s' "$CARGO_TARGET_DIR" ;;
+            *) printf '%s/%s' "$ROOT/applets/cosmic" "$CARGO_TARGET_DIR" ;;
+        esac
+    else
+        printf '%s/applets/cosmic/target' "$ROOT"
+    fi
+}
+
+cosmic_default_bin() { printf '%s/release/%s' "$(cosmic_target_dir)" "$COSMIC_BIN_NAME"; }
+
+cosmic_check_build_dependencies() {
+    COSMIC_MISSING_PKG_CONFIG=0
+    COSMIC_MISSING_MODULES=()
+    COSMIC_MISSING_ITEMS=()
+
+    if ! have pkg-config; then
+        COSMIC_MISSING_PKG_CONFIG=1
+        COSMIC_MISSING_ITEMS+=("pkg-config (build tool)")
+        COSMIC_MISSING_MODULES=("${COSMIC_BUILD_PKG_CONFIG_MODULES[@]}")
+        local module
+        for module in "${COSMIC_MISSING_MODULES[@]}"; do
+            COSMIC_MISSING_ITEMS+=("$module (pkg-config module)")
+        done
+        return 0
+    fi
+
+    local module
+    for module in "${COSMIC_BUILD_PKG_CONFIG_MODULES[@]}"; do
+        if ! pkg-config --exists "$module"; then
+            COSMIC_MISSING_MODULES+=("$module")
+            COSMIC_MISSING_ITEMS+=("$module (pkg-config module)")
+        fi
+    done
+}
+
+cosmic_package_for_module() { # package manager, pkg-config module
+    case "$1:$2" in
+        pacman:xkbcommon) printf '%s' libxkbcommon ;;
+        apt:xkbcommon) printf '%s' libxkbcommon-dev ;;
+        dnf:xkbcommon) printf '%s' libxkbcommon-devel ;;
+        zypper:xkbcommon) printf '%s' libxkbcommon-devel ;;
+        *) return 1 ;;
+    esac
+}
+
+cosmic_missing_packages() {
+    COSMIC_MISSING_PACKAGES=()
+    local package module candidate
+    if [ "$COSMIC_MISSING_PKG_CONFIG" = 1 ]; then
+        case "$PKG_MANAGER" in
+            pacman) package=pkgconf ;;
+            apt) package=pkgconf ;;
+            dnf) package=pkgconf-pkg-config ;;
+            zypper) package=pkg-config ;;
+            *) package=pkg-config ;;
+        esac
+        COSMIC_MISSING_PACKAGES+=("$package")
+    fi
+    for module in "${COSMIC_MISSING_MODULES[@]}"; do
+        package="$(cosmic_package_for_module "$PKG_MANAGER" "$module" 2>/dev/null || true)"
+        [ -n "$package" ] || continue
+        candidate=""
+        for candidate in "${COSMIC_MISSING_PACKAGES[@]+"${COSMIC_MISSING_PACKAGES[@]}"}"; do
+            if [ "$candidate" = "$package" ]; then break; fi
+        done
+        [ "$candidate" = "$package" ] || COSMIC_MISSING_PACKAGES+=("$package")
+    done
+}
+
+cosmic_install_hint() {
+    cosmic_missing_packages
+    case "$PKG_MANAGER" in
+        pacman) printf 'sudo pacman -S --needed %s' "${COSMIC_MISSING_PACKAGES[*]}" ;;
+        apt) printf 'sudo apt install %s' "${COSMIC_MISSING_PACKAGES[*]}" ;;
+        dnf) printf 'sudo dnf install %s' "${COSMIC_MISSING_PACKAGES[*]}" ;;
+        zypper) printf 'sudo zypper install %s' "${COSMIC_MISSING_PACKAGES[*]}" ;;
+        *) printf 'install the pkg-config tool and xkbcommon development files with your package manager' ;;
+    esac
+}
+
+cosmic_package_verification_note() {
+    case "$PKG_MANAGER:$DISTRO_ID:$DISTRO_VERSION" in
+        apt:debian:13) printf '%s' 'Package names verified on Debian 13 (Trixie).' ;;
+        dnf:fedora:45) printf '%s' 'Package names verified on Fedora 45.' ;;
+        apt:*) printf 'Package names are not verified for %s%s.' "$DISTRO_ID" "${DISTRO_VERSION:+ $DISTRO_VERSION}" ;;
+        dnf:*) printf 'Package names are not verified for %s%s.' "$DISTRO_ID" "${DISTRO_VERSION:+ $DISTRO_VERSION}" ;;
+        zypper:*) printf 'Package names are not verified for %s%s.' "$DISTRO_ID" "${DISTRO_VERSION:+ $DISTRO_VERSION}" ;;
+        *) return 0 ;;
+    esac
+}
+
+cosmic_missing_summary() {
+    printf '%s' "${COSMIC_MISSING_ITEMS[*]}"
+}
+
+cosmic_check_preflight() {
+    COSMIC_BUILD_REQUIRED=0
+    COSMIC_MISSING_PKG_CONFIG=0
+    COSMIC_MISSING_MODULES=()
+    COSMIC_MISSING_ITEMS=()
+    if [ -n "${YTM_COSMIC_BIN:-}" ]; then
+        : # an explicit but invalid path will be reported by adapter_cosmic_install
+    elif [ ! -x "$(cosmic_default_bin)" ]; then
+        COSMIC_BUILD_REQUIRED=1
+    fi
+
+    # --doctor always diagnoses build prerequisites; an ordinary install only needs them when it
+    # will compile the applet (a supplied or previously built binary does not need a compiler).
+    if [ "$DOCTOR" = 1 ] || [ "$COSMIC_BUILD_REQUIRED" = 1 ]; then
+        cosmic_check_build_dependencies
+    else
+        COSMIC_MISSING_PKG_CONFIG=0
+        COSMIC_MISSING_MODULES=()
+        COSMIC_MISSING_ITEMS=()
+    fi
+}
 
 adapter_cosmic_plan() {
     plan_add "COSMIC (experimental): build the separate applet crate (applets/cosmic, own lockfile) and install $BINDIR/$COSMIC_BIN_NAME"
     plan_add "COSMIC: install desktop entry + icon (NoDisplay, X-CosmicApplet); adding it to the panel is manual"
 }
 adapter_cosmic_install() {
-    local bin="${YTM_COSMIC_BIN:-$ROOT/applets/cosmic/target/release/$COSMIC_BIN_NAME}"
+    local bin="$(cosmic_default_bin)"
+    if [ -n "${YTM_COSMIC_BIN:-}" ]; then
+        bin="$YTM_COSMIC_BIN"
+        [ -x "$bin" ] || { INCOMPAT="YTM_COSMIC_BIN is not an executable file: $bin"; return 1; }
+    fi
     if [ ! -x "$bin" ]; then
+        if [ "${#COSMIC_MISSING_MODULES[@]}" -gt 0 ] || [ "$COSMIC_MISSING_PKG_CONFIG" = 1 ]; then
+            INCOMPAT="missing COSMIC build dependencies: $(cosmic_missing_summary); suggested command: $(cosmic_install_hint). $(cosmic_package_verification_note)"
+            return 1
+        fi
         have cargo || { INCOMPAT="cargo is needed to build the COSMIC applet"; return 1; }
         (cd "$ROOT/applets/cosmic" && cargo build --release --locked) \
             || { INCOMPAT="building the COSMIC applet failed (libcosmic system libraries missing?)"; return 1; }
+        [ -x "$bin" ] || { INCOMPAT="cargo build completed but the COSMIC applet was not found at $bin"; return 1; }
     fi
     commit_file "$bin" "$BINDIR/$COSMIC_BIN_NAME" 755; mf_record_file cosmic "$BINDIR/$COSMIC_BIN_NAME"
     local stage; stage="$(mktemp -d)"

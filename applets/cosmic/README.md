@@ -28,12 +28,44 @@ The official template (`pop-os/cosmic-applet-template`) does not pin libcosmic: 
 
 ## Build
 
-System libraries required by libcosmic (wayland, xkbcommon, fontconfig, ...) must be installed by you; nothing here installs packages.
+### Native build prerequisites
+
+For the pinned applet dependency graph and enabled features, the only native library probed at build
+time through `pkg-config` is `xkbcommon` (`smithay-client-toolkit` 0.20.0 requires
+`xkbcommon.pc`). The `wayland-sys` build uses its `client` + `dlopen` features, so its optional
+`wayland-client`, `wayland-cursor`, and `wayland-egl` probes are not enabled. There is no native
+`fontconfig` build probe in this graph; the earlier broad `wayland, xkbcommon, fontconfig, ...`
+wording did not describe the actual build requirements. The COSMIC session supplies the Wayland
+runtime libraries when the applet runs.
+
+Install the `pkg-config` command and the package that provides `xkbcommon.pc`. The installer only
+checks these prerequisites; it never installs system packages or runs `sudo`.
+
+| Distribution / verification scope | Package providing `pkg-config` | Package providing `xkbcommon.pc` | Suggested command |
+|---|---|---|---|
+| Arch Linux (verified on this build host) | `pkgconf` | `libxkbcommon` | `sudo pacman -S --needed pkgconf libxkbcommon` |
+| Debian 13 (Trixie, verified) | `pkgconf` | `libxkbcommon-dev` | `sudo apt install pkgconf libxkbcommon-dev` |
+| Fedora 45 (verified) | `pkgconf-pkg-config` | `libxkbcommon-devel` | `sudo dnf install pkgconf-pkg-config libxkbcommon-devel` |
+| Other apt / dnf releases | not verified | not verified | Check which packages provide `pkg-config` and `xkbcommon.pc` for that release. |
+| zypper distributions | not verified | not verified | Check which packages provide `pkg-config` and `xkbcommon.pc` for that distribution. |
+
+The Arch names were checked with `pacman -Q` and `pkg-config --exists xkbcommon`. Debian package
+contents were checked in the official [Debian Trixie `libxkbcommon-dev` file list](https://packages.debian.org/trixie/amd64/libxkbcommon-dev/filelist)
+and [`pkgconf` file list](https://packages.debian.org/trixie/amd64/pkgconf/filelist). Fedora package
+contents were checked in the official [Fedora 45 `libxkbcommon-devel` record](https://packages.fedoraproject.org/pkgs/libxkbcommon/libxkbcommon-devel/fedora-45.html)
+and [`pkgconf-pkg-config` record](https://packages.fedoraproject.org/pkgs/pkgconf/pkgconf-pkg-config/fedora-45.html).
+
+Check the module before building:
+
+```sh
+pkg-config --exists xkbcommon
+pkg-config --modversion xkbcommon
+```
 
 ```sh
 cd applets/cosmic
 (cd protocol && cargo test --locked)   # pure logic, no libcosmic
-cargo build --release --locked         # the applet (needs libcosmic's system libs)
+cargo build --release --locked         # the applet (needs pkg-config and xkbcommon.pc)
 # or: just test-protocol / just build-release (requires `just`)
 ```
 
