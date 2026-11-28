@@ -6,9 +6,11 @@
 > “Abrir YTM-RS” abriu a TUI pelo botão e pelo ícone `.desktop` após a correção do fallback
 > entre terminais.
 >
-> O caminho `./bin/install --desktop gnome` com 51 em `metadata.json` **não foi testado**.
-> As versões 45–49 listadas também não foram testadas em sessão real; a versão 50 não está
-> na lista. Não há garantia para outras versões ou distribuições.
+> O dono também executou `./bin/install --desktop gnome --activate` com 51 em
+> `metadata.json`, sem erro. A validação funcional em sessão descrita acima foi feita com o
+> ZIP de teste. A versão 50 está declarada no metadata por decisão do dono, mas não foi
+> testada; as versões 45–49 também não foram testadas em sessão real. Não há garantia para
+> outras versões ou distribuições.
 
 Extensão `ytm-rs@jeansbitencourt.github.io`: ícone permanente no painel superior com
 estados (offline, parado, carregando, tocando, pausado, erro) e um popup com capa,
@@ -56,14 +58,15 @@ e [Arch Linux](https://archlinux.org/packages/core/x86_64/gettext/files/). A dic
 Ubuntu 26.10 só será marcada como verificada depois que `pack` passar no notebook do
 dono com `gettext` instalado. Outros lançamentos não foram verificados.
 
-Para preparar o teste manual de um alvo ainda não aprovado, como GNOME Shell 50,
+Para preparar o teste manual de um alvo ainda não testado, como GNOME Shell 50,
 gere um ZIP de teste com `--test-shell-version`. O ZIP declara apenas a versão escolhida
-em `shell-version`; o `metadata.json` versionado não muda e continua declarando 45–49 e
-51. Esses pacotes servem apenas para o teste do dono e não devem ser distribuídos como
-versões suportadas. O teste real do GNOME Shell 51 foi feito com esse ZIP de teste; a
-instalação pelo `./bin/install --desktop gnome` com 51 na lista versionada continua sem
-validação manual. Instale ZIPs de teste diretamente com `gnome-extensions install --force`
-e habilite-os com `gnome-extensions enable`.
+em `shell-version`; o `metadata.json` versionado não muda e declara 45–49, 50 e 51. A
+versão 50 está na lista por decisão do dono, mas não foi testada. ZIPs com uma versão
+substituída servem apenas para o teste manual e não devem ser distribuídos como evidência
+de teste das outras versões. O teste real do GNOME Shell 51 foi feito com esse ZIP de teste.
+O dono também executou `./bin/install --desktop gnome --activate` com 51 no metadata, sem
+erro. Instale ZIPs de teste diretamente com `gnome-extensions install --force` e habilite-os
+com `gnome-extensions enable`.
 
 ```sh
 ./build.sh pack --test-shell-version 50
@@ -115,8 +118,8 @@ leitura" da barra de progresso (`-slider-handle-radius`) não foram verificados.
 - O dono confirmou que a extensão apareceu e funcionou, os controles do popup
   funcionaram com a TUI aberta e “Abrir YTM-RS” abriu a TUI pelo botão e pelo ícone
   `.desktop`, após a correção do fallback entre terminais.
-- Esse teste não cobre `./bin/install --desktop gnome` com 51 declarado em
-  `metadata.json`.
+- Separadamente, o dono executou `./bin/install --desktop gnome --activate` com 51 em
+  `metadata.json`, sem erro. A validação funcional acima foi feita pelo caminho do ZIP.
 
 ### Revisão da API do GNOME Shell 51
 
@@ -141,6 +144,5 @@ leitura" da barra de progresso (`-slider-handle-radius`) não foram verificados.
   privado (`tests/gjs/client-smoke.js`).
 - `cover.js` com uma captura real de imagem https (`tests/gjs/cover-net.js`, manual).
 
-Não verificado: instalação pelo `./bin/install --desktop gnome` com 51 em
-`metadata.json`, GNOME Shell 45–50, outras versões/distribuições, tema/escala e
-navegação por teclado dos sliders.
+Não verificado: GNOME Shell 50 (declarada no metadata por decisão do dono), GNOME Shell
+45–49, outras versões/distribuições, tema/escala e navegação por teclado dos sliders.

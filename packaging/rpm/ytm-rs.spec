@@ -27,8 +27,10 @@ Summary:        YTM-RS GNOME Shell extension (experimental)
 Requires:       %{name} = %{version}-%{release}
 Requires:       gnome-shell
 %description gnome
-GNOME Shell extension. Experimental: GNOME Shell 51 was tested on Ubuntu 26.10 with a test ZIP;
-installation through ./bin/install with 51 in metadata has not been tested.
+GNOME Shell extension. Experimental: GNOME Shell 50 is declared in metadata by the owner's
+decision and is untested. GNOME Shell 51 was tested on Ubuntu 26.10 with a test ZIP; the owner
+also ran ./bin/install --desktop gnome --activate with 51 in metadata without error. Session
+behavior was validated through the test ZIP.
 
 %package kde
 Summary:        YTM-RS KDE Plasma 6 widget (experimental)
