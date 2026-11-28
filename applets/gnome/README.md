@@ -20,8 +20,8 @@ de reprodução via MPRIS (`org.mpris.MediaPlayer2.ytmrs`), estado, favorito, vo
 YTM-RS" executa `ytm-rs launch` (argv direto, sem shell), que não inicia reprodução. O
 comando procura um terminal no ambiente da sessão: `YTM_TERMINAL`/`[general] terminal`,
 `TERMINAL`, `xdg-terminal-exec`, o terminal nativo do GNOME (Ptyxis, Console ou Terminal) e
-alternativas conhecidas. Se o terminal não puder abrir, `launch` retorna erro e tenta mostrar
-uma notificação da sessão; o botão também exibe o erro.
+alternativas conhecidas. Se um terminal sair durante a inicialização, tenta o próximo. Se todos
+falharem, a notificação da sessão lista os terminais tentados e o botão mostra um aviso.
 
 ## Instalação manual
 

@@ -53,7 +53,11 @@ impl Drop for Scratch {
 }
 
 fn install_fake_ptyxis(bin: &Path, exit_code: i32, capture: &Path) {
-    let script = bin.join("ptyxis");
+    install_fake_terminal(bin, "ptyxis", exit_code, capture);
+}
+
+fn install_fake_terminal(bin: &Path, name: &str, exit_code: i32, capture: &Path) {
+    let script = bin.join(name);
     fs::write(
         &script,
         format!(
@@ -130,7 +134,7 @@ fn launch_reports_terminal_that_exits_with_startup_error() {
     let result = output(&mut scratch.prepare_session(&bin));
     assert_eq!(result.status.code(), Some(1));
     assert!(
-        String::from_utf8_lossy(&result.stderr).contains("terminal ptyxis exited during startup"),
+        String::from_utf8_lossy(&result.stderr).contains("ptyxis (exited during startup"),
         "stderr: {}",
         String::from_utf8_lossy(&result.stderr)
     );
@@ -138,6 +142,66 @@ fn launch_reports_terminal_that_exits_with_startup_error() {
         capture.is_file(),
         "the GNOME session PATH terminal was selected"
     );
+}
+
+#[test]
+fn launch_falls_back_from_xdg_terminal_exec_to_gnome_native_terminal() {
+    let scratch = Scratch::new();
+    let bin = scratch.bin();
+    let xdg_args = scratch.path().join("xdg-args");
+    let ptyxis_args = scratch.path().join("ptyxis-args");
+    install_fake_terminal(&bin, "xdg-terminal-exec", 42, &xdg_args);
+    install_fake_ptyxis(&bin, 0, &ptyxis_args);
+    install_fake_setsid(&bin);
+
+    let result = output(&mut scratch.prepare_session(&bin));
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(xdg_args.is_file(), "xdg-terminal-exec was attempted first");
+    let args: Vec<_> = fs::read_to_string(ptyxis_args)
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(
+        args,
+        [
+            "--new-window",
+            "--title=YTM-RS",
+            "--",
+            env!("CARGO_BIN_EXE_ytm-rs")
+        ],
+        "Ptyxis was attempted after xdg-terminal-exec failed"
+    );
+}
+
+#[test]
+fn launch_lists_every_terminal_that_failed_to_start() {
+    let scratch = Scratch::new();
+    let bin = scratch.bin();
+    for (name, code) in [
+        ("xdg-terminal-exec", 42),
+        ("ptyxis", 43),
+        ("kgx", 44),
+        ("gnome-terminal", 45),
+    ] {
+        install_fake_terminal(
+            &bin,
+            name,
+            code,
+            &scratch.path().join(format!("{name}-args")),
+        );
+    }
+
+    let result = output(&mut scratch.prepare_session(&bin));
+    assert_eq!(result.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    for name in ["xdg-terminal-exec", "ptyxis", "kgx", "gnome-terminal"] {
+        assert!(stderr.contains(name), "missing {name} in {stderr}");
+    }
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! Terminal emulator selection and argv construction.
 //!
-//! Selection order (first match wins):
+//! Candidate order (first successfully starting terminal wins):
 //! 1. `YTM_TERMINAL`, then `[general] terminal` from `config.toml`;
 //! 2. `TERMINAL`, when it names a real executable (and is not `xdg-terminal-exec`);
 //! 3. on Omarchy only: `foot` (window rules match its `app-id`, and it renders album art via Sixel);
@@ -143,19 +143,31 @@ const KNOWN_TERMINALS: &[&str] = &[
     "cosmic-term",
 ];
 
-/// Picks a terminal. `which` reports whether an executable name/path is usable. Returns `None`
-/// when no terminal emulator can be found at all.
-pub fn select_terminal(
+/// Lists available terminal candidates in priority order. `which` reports whether an executable
+/// name/path is usable. Duplicate command strings are removed so a configured GNOME terminal is
+/// not retried again in the native/fallback lists.
+pub fn terminal_candidates(
     request: &TerminalRequest,
     program: &[String],
     which: &dyn Fn(&str) -> bool,
-) -> Option<TerminalInvocation> {
+) -> Vec<TerminalInvocation> {
     let explicit = |value: &Option<String>| -> Option<String> {
         value
             .as_deref()
             .map(str::trim)
             .filter(|value| !value.is_empty() && !value.contains(char::is_whitespace))
             .map(str::to_string)
+    };
+
+    let mut candidates = Vec::new();
+    let mut add = |name: &str| {
+        if which(name)
+            && !candidates
+                .iter()
+                .any(|candidate: &TerminalInvocation| candidate.cmd == name)
+        {
+            candidates.push(invocation(name, program));
+        }
     };
 
     for candidate in [
@@ -165,43 +177,44 @@ pub fn select_terminal(
     .into_iter()
     .flatten()
     {
-        if which(&candidate) {
-            return Some(invocation(&candidate, program));
-        }
+        add(&candidate);
     }
 
     if let Some(term) = explicit(&request.terminal_env) {
-        if term != "xdg-terminal-exec" && which(&term) {
-            return Some(invocation(&term, program));
+        if term != "xdg-terminal-exec" {
+            add(&term);
         }
     }
 
-    if request.omarchy && which("foot") {
-        return Some(invocation("foot", program));
+    if request.omarchy {
+        add("foot");
     }
 
-    if which("xdg-terminal-exec") {
-        return Some(invocation("xdg-terminal-exec", program));
-    }
+    add("xdg-terminal-exec");
 
     for name in native_terminals(request.desktop) {
-        if which(name) {
-            return Some(invocation(name, program));
-        }
+        add(name);
     }
 
     for name in KNOWN_TERMINALS {
-        if which(name) {
-            return Some(invocation(name, program));
-        }
+        add(name);
     }
 
     for name in ["x-terminal-emulator", "xterm"] {
-        if which(name) {
-            return Some(invocation(name, program));
-        }
+        add(name);
     }
-    None
+    candidates
+}
+
+/// Picks the highest-priority available terminal, if any.
+pub fn select_terminal(
+    request: &TerminalRequest,
+    program: &[String],
+    which: &dyn Fn(&str) -> bool,
+) -> Option<TerminalInvocation> {
+    terminal_candidates(request, program, which)
+        .into_iter()
+        .next()
 }
 
 #[cfg(test)]
@@ -349,6 +362,40 @@ mod tests {
 
         assert_eq!(chosen.cmd, "xdg-terminal-exec");
         assert_eq!(chosen.args, ["--app-id=ytm-rs", "--title=YTM-RS", "ytm-rs"]);
+    }
+
+    #[test]
+    fn terminal_candidates_keep_gnome_fallback_order_without_duplicates() {
+        let request = TerminalRequest {
+            desktop: Some(DesktopKind::Gnome),
+            ..Default::default()
+        };
+        let candidates = terminal_candidates(
+            &request,
+            &program(),
+            &with(&[
+                "xdg-terminal-exec",
+                "ptyxis",
+                "kgx",
+                "gnome-terminal",
+                "kitty",
+            ]),
+        );
+
+        let names: Vec<_> = candidates
+            .into_iter()
+            .map(|candidate| candidate.cmd)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "xdg-terminal-exec",
+                "ptyxis",
+                "kgx",
+                "gnome-terminal",
+                "kitty"
+            ]
+        );
     }
 
     #[test]

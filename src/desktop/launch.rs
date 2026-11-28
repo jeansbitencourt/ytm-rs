@@ -6,7 +6,9 @@
 //! supported API (Hyprland via `hyprctl`).
 
 use super::detect::{detect_current, DesktopKind};
-use super::terminal::{select_terminal, TerminalRequest, APP_ID, WINDOW_TITLE};
+use super::terminal::{
+    terminal_candidates, TerminalInvocation, TerminalRequest, APP_ID, WINDOW_TITLE,
+};
 use super::which;
 use crate::config::AppConfig;
 use serde_json::Value;
@@ -122,13 +124,28 @@ fn spawn_terminal_window(config: &AppConfig, desktop: DesktopKind, omarchy: bool
         desktop: Some(desktop),
         omarchy,
     };
-    let Some(terminal) = select_terminal(&request, &program_argv(), &which) else {
+    let terminals = terminal_candidates(&request, &program_argv(), &which);
+    if terminals.is_empty() {
         return LaunchOutcome::Failed(
-            "no terminal emulator found; set YTM_TERMINAL or [general] terminal in config.toml"
-                .to_string(),
+            "no terminal emulator found in the session PATH; set YTM_TERMINAL or [general] terminal in config.toml; tried: none (no available terminal executable)".to_string(),
         );
-    };
+    }
 
+    let mut failures = Vec::new();
+    for terminal in terminals {
+        match try_terminal_window(&terminal, desktop) {
+            Ok(()) => return LaunchOutcome::Opened,
+            Err(reason) => failures.push(format!("{} ({reason})", terminal.cmd)),
+        }
+    }
+
+    LaunchOutcome::Failed(format!(
+        "all terminal launch attempts failed; tried: {}",
+        failures.join("; ")
+    ))
+}
+
+fn try_terminal_window(terminal: &TerminalInvocation, desktop: DesktopKind) -> Result<(), String> {
     // On Hyprland sessions managed by uwsm, the app must be started through `uwsm-app` so it
     // lands in the right systemd scope (this is what Omarchy has always done).
     let use_uwsm = desktop == DesktopKind::Hyprland && which("uwsm-app");
@@ -162,22 +179,22 @@ fn spawn_terminal_window(config: &AppConfig, desktop: DesktopKind, omarchy: bool
     }
 
     match command.spawn() {
-        Ok(mut child) => match wait_for_terminal_start(&mut child, &terminal.cmd) {
+        Ok(mut child) => match wait_for_terminal_start(&mut child) {
             Ok(()) => {
                 std::thread::spawn(move || {
                     let _ = child.wait();
                 });
-                LaunchOutcome::Opened
+                Ok(())
             }
-            Err(reason) => LaunchOutcome::Failed(reason),
+            Err(reason) => Err(reason),
         },
-        Err(error) => LaunchOutcome::Failed(format!("could not start {}: {error}", terminal.cmd)),
+        Err(error) => Err(format!("could not start: {error}")),
     }
 }
 
 /// Catch terminal launchers that start successfully but reject our argv immediately. In
 /// particular, desktop app-menu launches have no terminal stderr to make such failures visible.
-fn wait_for_terminal_start(child: &mut std::process::Child, terminal: &str) -> Result<(), String> {
+fn wait_for_terminal_start(child: &mut std::process::Child) -> Result<(), String> {
     const STARTUP_GRACE: Duration = Duration::from_millis(400);
     const POLL_INTERVAL: Duration = Duration::from_millis(20);
     let started = Instant::now();
@@ -185,14 +202,10 @@ fn wait_for_terminal_start(child: &mut std::process::Child, terminal: &str) -> R
     loop {
         match child.try_wait() {
             Ok(Some(status)) if status.success() => return Ok(()),
-            Ok(Some(status)) => {
-                return Err(format!(
-                    "terminal {terminal} exited during startup with {status}"
-                ));
-            }
+            Ok(Some(status)) => return Err(format!("exited during startup with {status}")),
             Ok(None) if started.elapsed() >= STARTUP_GRACE => return Ok(()),
             Ok(None) => std::thread::sleep(POLL_INTERVAL),
-            Err(error) => return Err(format!("could not check terminal {terminal}: {error}")),
+            Err(error) => return Err(format!("could not check startup status: {error}")),
         }
     }
 }
