@@ -126,7 +126,7 @@ class YtmRsIndicator extends PanelMenu.Button {
 
         const texts = new St.BoxLayout({
             style_class: 'ytmrs-texts',
-            vertical: true,
+            orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });

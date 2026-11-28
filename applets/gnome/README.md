@@ -33,6 +33,22 @@ gnome-extensions enable ytm-rs@jeansbitencourt.github.io
 `build.sh pack` usa `gnome-extensions pack` quando existir e, caso contrário, `zip`
 (+ `msgfmt` para as traduções).
 
+Para preparar o teste manual no GNOME Shell 51 antes de aprovar esse alvo, gere um
+pacote de teste com `./build.sh pack --test-shell-version 51`. O ZIP em `dist/`
+declara apenas `51` no `shell-version`; o `metadata.json` versionado não muda e
+continua sem declarar suporte ao 51. Esse pacote é somente para o teste do dono e
+não deve ser distribuído como versão suportada. Como o preflight do instalador usa
+o `metadata.json` versionado e deve recusar alvos ainda não aprovados, instale o
+pacote de teste diretamente com `gnome-extensions install --force` e habilite-o
+com `gnome-extensions enable`. Depois da aprovação do teste real, o alvo será
+adicionado ao `metadata.json` e o pacote normal poderá ser usado.
+
+```sh
+./build.sh pack --test-shell-version 51
+gnome-extensions install --force dist/ytm-rs@jeansbitencourt.github.io.shell-extension.zip
+gnome-extensions enable ytm-rs@jeansbitencourt.github.io
+```
+
 Em **Wayland** o GNOME Shell só descobre extensões novas no início da sessão: se o
 `enable` disser que a extensão não existe, **encerre a sessão e entre novamente**. Não
 reinicie o Shell em Wayland. Em X11, `Alt+F2`, `r` também funciona. Para remover:
@@ -41,7 +57,7 @@ reinicie o Shell em Wayland. Em X11, `Alt+F2`, `r` também funciona. Para remove
 
 Se algo falhar, veja `journalctl --user -b -g ytm-rs` / `journalctl -f /usr/bin/gnome-shell`
 e abra uma issue informando a versão do GNOME Shell. A extensão não desabilita a
-validação de versão do Shell (`disable-extension-version-validation`).
+validação de compatibilidade do Shell.
 
 ## Desenvolvimento
 
@@ -64,6 +80,22 @@ por teclado dos sliders (encaminhamento de `key-press-event`) e o estilo "soment
 leitura" da barra de progresso (`-slider-handle-radius`) não foram verificados.
 
 ## O que foi verificado (fora do GNOME Shell)
+
+### Revisão da API do GNOME Shell 51
+
+- O [guia de portabilidade do GNOME Shell 51](https://gjs.guide/extensions/upgrading/gnome-shell-51.html)
+  não aponta mudanças relevantes para `metadata.json`; ele informa que a propriedade
+  `vertical` de widgets `St` foi removida. O `St.BoxLayout` do popup foi atualizado
+  para usar `orientation: Clutter.Orientation.VERTICAL`.
+- O `disable()` da extensão é síncrono, como requerido. A ligação direta de
+  `key-press-event` continua compatível, mas está obsoleta; o guia diz que ainda
+  funciona no Shell 51 e recomenda migrar para controladores de eventos em uma
+  mudança futura.
+- A [nota de versão do GNOME 51](https://release.gnome.org/51/) não lista outra
+  mudança de API de extensões aplicável a este código.
+- Essa revisão e os testes automatizados não verificam inicialização dentro do
+  Shell, aparência/interação do popup, instalação/habilitação real ou controles
+  em uma sessão GNOME 51. Esses pontos continuam pendentes do teste manual do dono.
 
 - Testes unitários em node da lógica pura (`tests/lib.test.mjs`).
 - `extension.js` carregado em node com módulos `gi://`/`resource://` simulados

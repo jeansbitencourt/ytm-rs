@@ -88,22 +88,57 @@ cmd_pot() {
 }
 
 cmd_pack() {
+    local test_shell_version=""
+    while (($#)); do
+        case "$1" in
+            --test-shell-version)
+                (($# >= 2)) || die "--test-shell-version requires a major version"
+                test_shell_version="$2"
+                shift 2
+                ;;
+            *) die "unknown pack option: $1" ;;
+        esac
+    done
+
+    if [[ -n "$test_shell_version" && ! "$test_shell_version" =~ ^[0-9]+$ ]]; then
+        die "--test-shell-version must be a numeric GNOME Shell major version"
+    fi
+
     cmd_check
     mkdir -p "$DIST"
+
+    local root="$PWD"
+    local output_dir="$root/$DIST"
+    local stage
+    stage="$(mktemp -d)"
+    # Expand now because this trap runs after the function's local scope ends.
+    # shellcheck disable=SC2064
+    trap "rm -rf '$stage'" EXIT
+    cp metadata.json stylesheet.css "${JS_SOURCES[@]}" "$stage/"
+
+    if [[ -n "$test_shell_version" ]]; then
+        note "== test package only: shell-version $test_shell_version (metadata.json remains unchanged)"
+        node - "$stage/metadata.json" "$test_shell_version" <<'NODE'
+const fs = require('fs');
+const [path, version] = process.argv.slice(2);
+const metadata = JSON.parse(fs.readFileSync(path, 'utf8'));
+metadata['shell-version'] = [version];
+metadata['version-name'] = `${metadata['version-name']}-test-${version}`;
+fs.writeFileSync(path, `${JSON.stringify(metadata, null, 2)}\n`);
+NODE
+    fi
+
+    rm -f "$ZIP"
     if have gnome-extensions; then
         note "== gnome-extensions pack"
-        local args=(pack --force --podir=po "--out-dir=$DIST")
+        cp -a po "$stage/po"
+        local args=(pack --force --podir=po "--out-dir=$output_dir")
         local f
         for f in "${EXTRA_SOURCES[@]}"; do args+=("--extra-source=$f"); done
-        gnome-extensions "${args[@]}" .
+        (cd "$stage" && gnome-extensions "${args[@]}" .)
     else
         have zip || die "neither gnome-extensions nor zip is installed"
         note "== gnome-extensions not found: building the zip by hand"
-        local stage
-        stage="$(mktemp -d)"
-        # shellcheck disable=SC2064  # expand now: $stage is local to this function
-        trap "rm -rf '$stage'" EXIT
-        cp metadata.json stylesheet.css "${JS_SOURCES[@]}" "$stage/"
         if have msgfmt; then
             local po lang
             for po in po/*.po; do
@@ -114,8 +149,7 @@ cmd_pack() {
         else
             note "-- msgfmt not found: the zip will have no translations"
         fi
-        rm -f "$ZIP"
-        (cd "$stage" && zip -q -r "$OLDPWD/$ZIP" .)
+        (cd "$stage" && zip -q -r "$root/$ZIP" .)
     fi
     note "== $ZIP"
     have unzip && unzip -l "$ZIP" >&2 || true
@@ -128,7 +162,7 @@ cmd_clean() {
 case "${1:-check}" in
     check) cmd_check ;;
     pot) cmd_pot ;;
-    pack) cmd_pack ;;
+    pack) shift; cmd_pack "$@" ;;
     clean) cmd_clean ;;
-    *) die "usage: $0 {check|pot|pack|clean}" ;;
+    *) die "usage: $0 {check|pot|pack [--test-shell-version MAJOR]|clean}" ;;
 esac

@@ -278,7 +278,10 @@ export const gi = {
     Gio,
     Soup,
     GObject: {registerClass: (...args) => args.at(-1)},
-    Clutter: {ActorAlign: {START: 1, CENTER: 2, END: 3}},
+    Clutter: {
+        ActorAlign: {START: 1, CENTER: 2, END: 3},
+        Orientation: {HORIZONTAL: 0, VERTICAL: 1},
+    },
     Pango: {EllipsizeMode: {END: 3}},
     St: {Label, Icon, BoxLayout, Bin, Button},
 };

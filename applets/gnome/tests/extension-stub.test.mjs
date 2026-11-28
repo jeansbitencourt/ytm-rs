@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 // Install the loader hooks (gi:// and resource:// -> fakes) before loading extension.js.
 await import('./stubs/register.mjs');
-const {world, resetWorld} = await import('./stubs/world.mjs');
+const {gi, world, resetWorld} = await import('./stubs/world.mjs');
 import {normalizeSnapshot} from '../lib.js';
 
 const {default: YtmRsExtension} = await import('../extension.js');
@@ -44,6 +44,8 @@ test('enable() is idempotent and starts offline; disable() releases everything',
     ext.enable();
     assert.equal(world.statusArea.size, 1);
     const ind = ext._indicator;
+    assert.equal(ind.menu.items[0].children[0].children[1].orientation, gi.Clutter.Orientation.VERTICAL,
+        'header text box uses the Clutter vertical orientation');
     assert.ok(ind.classes.has('ytmrs-state-offline'), 'offline class');
     assert.match(ind.accessible_name, /^T\(YTM-RS: %s\)$|YTM-RS/);
     assert.equal(ind._openItem.sensitive !== false, true);
