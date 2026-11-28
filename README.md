@@ -2,7 +2,7 @@
 
 ![YTM-RS Icon](packaging/common/ytm-rs.svg)
 
-**YTM-RS** é um cliente de terminal (TUI) ultrarrápido e daemon de áudio para o **YouTube Music**, construído em **Rust + Ratatui + Tokio**. Funciona em qualquer desktop Linux (núcleo, CLI, TUI e MPRIS2) e tem integrações opcionais para o **Omarchy** (Quickshell), **Waybar**, **GNOME**, **KDE Plasma 6** e **COSMIC**. Veja a [matriz de suporte](docs/desktop/support-matrix.md): só o Omarchy e o Waybar/núcleo foram testados em sessão real; GNOME, KDE e COSMIC são **experimentais**.
+**YTM-RS** é um cliente de terminal (TUI) ultrarrápido e daemon de áudio para o **YouTube Music**, construído em **Rust + Ratatui + Tokio**. Funciona em qualquer desktop Linux (núcleo, CLI, TUI e MPRIS2) e tem integrações opcionais para o **Omarchy** (Quickshell), **Waybar**, **GNOME**, **KDE Plasma 6** e **COSMIC**. Veja a [matriz de suporte](docs/desktop/support-matrix.md): GNOME Shell 51 (Ubuntu 26.10, ZIP de teste) e COSMIC 1.12.0 (Ubuntu 26.10) foram testados em sessão real; as integrações GNOME, KDE e COSMIC continuam **experimentais**.
 
 O `ytm-rs` consome menos de **18 MB de RAM**, funciona **imediatamente sem login** e permite autenticação opcional da biblioteca. A reprodução de streams permanece anônima por padrão; uma fonte de cookies separada pode ser configurada deliberadamente para o extractor.
 

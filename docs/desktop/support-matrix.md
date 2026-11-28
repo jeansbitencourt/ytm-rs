@@ -7,7 +7,7 @@ and **do not count** as support. Versions below are targets, not certifications.
 |---|---|---|---|
 | Omarchy 4.5 (Hyprland + Quickshell) | original plugin `jeansbitencourt.ytm-rs` | Detection and `bin/install --doctor/--dry-run` on a real Omarchy 4.5 session. The plugin was **not** reinstalled or reloaded by this work | plugin files byte-identical to `main` (moved to `applets/omarchy`), click contract frozen in `tests/installer/run.sh` |
 | Hyprland / sway + Waybar | `applets/waybar` snippets | No Waybar here | `ctl waybar` JSON (incl. `class`/`alt`), stale handling, installer never touches Waybar config |
-| GNOME (Ubuntu, Fedora) | `applets/gnome` extension | **No** | client logic against a fake daemon under `gjs`; shell-stub tests under node |
+| GNOME Shell 51 (Ubuntu 26.10) | `applets/gnome` extension | **Yes** — owner tested with a ZIP from `pack --test-shell-version 51`: extension appeared and worked; popup controls worked with the TUI open; “Open YTM-RS” opened from the popup button and `.desktop` icon after the terminal fallback fix | node shell stubs and D-Bus client tests; `./bin/install --desktop gnome` with 51 in versioned metadata was not tested |
 | KDE Plasma 6 (Fedora KDE, Kubuntu) | `applets/kde` plasmoid | **No** | pure-logic node tests, metadata/XML validity, package layout |
 | COSMIC (Ubuntu 26.10, COSMIC 1.12.0) | `applets/cosmic` applet | **Yes** — owner reported applet visible in the panel applet list and TUI working | builds with libcosmic (rev pinned in `Cargo.toml`), protocol tests, D-Bus watcher vs a mock |
 | SSH / TTY / other desktops | core only | core + MPRIS + CLI exercised under a private session bus | no panel file is ever written |
@@ -18,11 +18,13 @@ KDE and COSMIC are, and are never enabled without `--activate`.
 ## Known gaps
 
 * No GNOME/KDE session, `playerctl`, `waybar`, `kpackagetool6`, `gnome-extensions`, `rpmbuild` or
-  `dpkg-deb` was available. The KDE `kpackagetool6` flags, Plasma 6 QML module names and GNOME Shell
-  API usage remain unvalidated in real sessions. COSMIC was tested only on Ubuntu 26.10 with
-  COSMIC 1.12.0; the applet appeared in the panel applet list and its TUI action worked, but package
-  names installed for its build prerequisites were not reported. Covers appeared as blocks in the
-  terminals tested (owner report; cause not isolated).
+  `dpkg-deb` was available on the build host. The owner tested GNOME Shell 51 on Ubuntu 26.10
+  using a test ZIP; installation via `./bin/install --desktop gnome` with 51 in versioned metadata
+  remains untested. GNOME Shell 45–50 and other distributions are also untested. KDE `kpackagetool6`
+  flags and Plasma 6 QML module names remain unvalidated in real sessions. COSMIC was tested only on
+  Ubuntu 26.10 with COSMIC 1.12.0; the applet appeared in the panel applet list and its TUI action
+  worked, but package names installed for its build prerequisites were not reported. Covers appeared
+  as blocks in the terminals tested (owner report; cause not isolated).
 * DEB and RPM packaging is unexecuted.
 * Per-desktop terminal argv is verified for `foot` only (`--help` checked); the other terminals follow
   their documented flags.
