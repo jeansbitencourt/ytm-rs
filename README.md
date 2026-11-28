@@ -79,7 +79,10 @@ ytm-rs launch
 ytm-rs desktop detect
 ```
 
-`ytm-rs launch` foca a janela existente apenas onde o compositor oferece uma API suportada (Hyprland). Nos demais desktops ele abre a TUI se não houver uma e avisa quando não consegue focar a existente.
+`ytm-rs launch` foca a janela existente apenas onde o compositor oferece uma API suportada
+(Hyprland). Nos demais desktops ele abre a TUI se não houver uma e avisa quando não consegue
+focar a existente. Se o terminal selecionado falhar logo ao iniciar, o erro aparece no terminal
+chamador e como notificação da sessão.
 
 O estado distingue `buffering`, `playing`, `paused` e `stopped`. Falhas ficam no campo `error_message` de `ctl status` e no log `${XDG_RUNTIME_DIR}/ytm-rs/daemon.log`.
 

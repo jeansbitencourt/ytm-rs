@@ -17,7 +17,11 @@ Ela fala apenas com o daemon pelo D-Bus de sessão
 (contrato em [`docs/desktop/dbus-api.md`](../../docs/desktop/dbus-api.md)): controles
 de reprodução via MPRIS (`org.mpris.MediaPlayer2.ytmrs`), estado, favorito, volume e
 `OpenTui` via API privada. Com o daemon fora do ar ela mostra "Offline" e "Abrir
-YTM-RS" executa `ytm-rs launch` (argv direto, sem shell), que não inicia reprodução.
+YTM-RS" executa `ytm-rs launch` (argv direto, sem shell), que não inicia reprodução. O
+comando procura um terminal no ambiente da sessão: `YTM_TERMINAL`/`[general] terminal`,
+`TERMINAL`, `xdg-terminal-exec`, o terminal nativo do GNOME (Ptyxis, Console ou Terminal) e
+alternativas conhecidas. Se o terminal não puder abrir, `launch` retorna erro e tenta mostrar
+uma notificação da sessão; o botão também exibe o erro.
 
 ## Instalação manual
 

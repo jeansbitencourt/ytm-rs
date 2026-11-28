@@ -335,6 +335,23 @@ mod tests {
     }
 
     #[test]
+    fn xdg_terminal_exec_precedes_gnome_native_terminal_without_terminal_env() {
+        let request = TerminalRequest {
+            desktop: Some(DesktopKind::Gnome),
+            ..Default::default()
+        };
+        let chosen = select_terminal(
+            &request,
+            &program(),
+            &with(&["xdg-terminal-exec", "ptyxis"]),
+        )
+        .unwrap();
+
+        assert_eq!(chosen.cmd, "xdg-terminal-exec");
+        assert_eq!(chosen.args, ["--app-id=ytm-rs", "--title=YTM-RS", "ytm-rs"]);
+    }
+
+    #[test]
     fn fallback_chain_ends_with_x_terminal_emulator_then_xterm_then_none() {
         let req = TerminalRequest::default();
         assert_eq!(

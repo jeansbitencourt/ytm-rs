@@ -92,6 +92,8 @@ install --desktop none >/dev/null 2>&1; rc=$?
 [ $rc -eq 0 ] && ok "exit 0" || bad "exit $rc"
 check "binary installed" test -x "$H/home/.local/bin/ytm-rs"
 check "desktop entry uses absolute Exec" grep -q "^Exec=$H/home/.local/bin/ytm-rs launch" "$H/home/.local/share/applications/ytm-rs.desktop"
+check "desktop actions also use absolute Exec" bash -c "! grep -q '^Exec=ytm-rs ' '$H/home/.local/share/applications/ytm-rs.desktop'"
+check "desktop entry lets launch choose its terminal" grep -q '^Terminal=false$' "$H/home/.local/share/applications/ytm-rs.desktop"
 check "manifest written" test -f "$H/home/.local/state/ytm-rs/install-manifest.json"
 [ ! -d "$H/home/.config" ] && ok "no config/panel dirs created" || bad "config dir created: $(ls -A "$H/home/.config")"
 

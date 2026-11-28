@@ -12,7 +12,7 @@ fi
 # Core: unit tests, the D-Bus service on a private bus. The live YouTube tests in
 # tests/integration_tests.rs need network (and optionally your account): run them with
 # `cargo test --test integration_tests`.
-"$CARGO_BIN" test --locked --lib --bins --test dbus_service
+"$CARGO_BIN" test --locked --lib --bins --test dbus_service --test desktop_launch
 
 # Installer (throw-away HOME, fake desktop tools).
 bash tests/installer/run.sh

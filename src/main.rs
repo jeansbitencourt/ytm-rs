@@ -191,7 +191,7 @@ async fn main() -> Result<()> {
     match cli.command {
         Some(Commands::Daemon) => run_daemon(config).await,
         Some(Commands::Ctl { action }) => run_ctl(config, action).await,
-        Some(Commands::Launch { new_window }) => launch_tui(&config, new_window),
+        Some(Commands::Launch { new_window }) => launch_tui(&config, new_window).await,
         Some(Commands::Desktop { action }) => run_desktop(action),
         Some(Commands::Auth { action }) => run_auth(config, action).await,
         None => run_tui(config).await,
@@ -223,15 +223,58 @@ async fn run_daemon(config: AppConfig) -> Result<()> {
     daemon.run(mpv_events).await
 }
 
-fn launch_tui(config: &AppConfig, new_window: bool) -> Result<()> {
+async fn launch_tui(config: &AppConfig, new_window: bool) -> Result<()> {
     let outcome = open_tui(config, LaunchOptions { new_window });
     if let Some(message) = outcome.message() {
         eprintln!("{message}");
+        notify_launch_message(&message).await;
     }
     if outcome.is_failure() {
         std::process::exit(1);
     }
     Ok(())
+}
+
+/// App-menu launchers discard stderr, so surface launch diagnostics through the session's
+/// notification service too. The stderr line remains useful when the command runs in a terminal.
+async fn notify_launch_message(message: &str) {
+    let connection =
+        match tokio::time::timeout(Duration::from_secs(1), zbus::Connection::session()).await {
+            Ok(Ok(connection)) => connection,
+            _ => return,
+        };
+    let proxy = match tokio::time::timeout(
+        Duration::from_secs(1),
+        zbus::Proxy::new(
+            &connection,
+            "org.freedesktop.Notifications",
+            "/org/freedesktop/Notifications",
+            "org.freedesktop.Notifications",
+        ),
+    )
+    .await
+    {
+        Ok(Ok(proxy)) => proxy,
+        _ => return,
+    };
+
+    let actions: Vec<String> = Vec::new();
+    let hints: std::collections::HashMap<String, zbus::zvariant::OwnedValue> =
+        std::collections::HashMap::new();
+    let body = (
+        "YTM-RS",
+        0u32,
+        "ytm-rs",
+        "Could not open YTM-RS",
+        message,
+        actions,
+        hints,
+        5000i32,
+    );
+    let _: zbus::Result<u32> =
+        tokio::time::timeout(Duration::from_secs(1), proxy.call("Notify", &body))
+            .await
+            .unwrap_or(Ok(0));
 }
 
 fn run_desktop(action: DesktopAction) -> Result<()> {
@@ -257,7 +300,7 @@ fn run_desktop(action: DesktopAction) -> Result<()> {
 
 async fn run_ctl(config: AppConfig, action: CtlAction) -> Result<()> {
     match action {
-        CtlAction::Focus => launch_tui(&config, false)?,
+        CtlAction::Focus => launch_tui(&config, false).await?,
         CtlAction::Toggle => {
             let _ = send_daemon_command(&config, DaemonCommand::Toggle).await?;
         }

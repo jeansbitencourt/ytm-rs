@@ -77,6 +77,8 @@ package records. The apt/dnf names above are not verified for other releases.
 
 * Core: `~/.local/bin/ytm-rs`, `applications/ytm-rs.desktop` (absolute `Exec` for per-user installs),
   `icons/hicolor/scalable/apps/ytm-rs.svg`.
+  The desktop entry uses `ytm-rs launch` with `Terminal=false`: the command selects and opens a
+  terminal itself, so the app menu does not need to wrap it in a second terminal.
 * Omarchy: `~/.config/omarchy/plugins/jeansbitencourt.ytm-rs/` (same id; upgrades in place, foreign files kept).
 * Waybar: `~/.config/ytm-rs/waybar/`. GNOME: `~/.local/share/gnome-shell/extensions/ytm-rs@jeansbitencourt.github.io/`.
   KDE: `kpackagetool6` or `~/.local/share/plasma/plasmoids/io.github.jeansbitencourt.ytmrs/`.
