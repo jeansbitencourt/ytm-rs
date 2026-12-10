@@ -49,7 +49,14 @@ jobs:
       - name: shellcheck
         run: shellcheck -x -e SC1091 -S warning bin/install bin/uninstall bin/lib/*.sh tests/installer/run.sh packaging/deb/build.sh
       - name: Desktop files
-        run: desktop-file-validate packaging/common/ytm-rs.desktop applets/cosmic/data/*.desktop
+        run: |
+          desktop-file-validate packaging/common/ytm-rs.desktop
+          # "COSMIC" is a registered category only in newer desktop-file-utils; the 24.04 runner
+          # ships an older one that reports it as an error. COSMIC applets need this category, so
+          # ignore exactly that message and still fail on any other error.
+          out="$(desktop-file-validate applets/cosmic/data/*.desktop 2>&1 || true)"
+          printf '%s\n' "$out"
+          ! printf '%s\n' "$out" | grep ': error:' | grep -v 'unregistered value "COSMIC"'
       - name: Installer tests (throw-away HOME, fake desktop tools)
         run: tests/installer/run.sh
 
