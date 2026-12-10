@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2034  # globals are consumed by the scripts that source this file
 # Distribution and session detection. The Rust implementation (src/desktop/detect.rs) follows the
 # same rules; both are validated against tests/fixtures/detection.tsv.
 
@@ -79,7 +80,7 @@ detect_session() {
     case "${stype,,}" in
         wayland) DET_SESSION=wayland ;;
         x11) DET_SESSION=x11 ;;
-        tty) DET_SESSION=tty ;;
+        tty) DET_SESSION="tty" ;;
         *) DET_SESSION=unknown ;;
     esac
     if [ "$wayland" = 1 ]; then DET_SESSION=wayland; fi

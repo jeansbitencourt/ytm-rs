@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034  # globals are consumed by the sourced bin/lib/*.sh
 # Removes what bin/install registered in the manifest. Never touches your library, config, cache or
 # credentials, and never stops a running daemon. System packages are removed by the package manager.
 set -euo pipefail
 
-ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 . "$ROOT/bin/lib/common.sh"
 . "$ROOT/bin/lib/detect.sh"
 . "$ROOT/bin/lib/manifest.sh"

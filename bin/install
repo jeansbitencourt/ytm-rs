@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034  # globals are consumed by the sourced bin/lib/*.sh
 # YTM-RS installer: core + the integration of the active desktop session.
 # See docs/desktop/installer.md. Exit codes: 0 ok (manual steps may be pending), 1 fatal,
 # 2 core installed but the requested integration failed, 64 invalid arguments.
 set -euo pipefail
 
-ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-# shellcheck source=bin/lib/common.sh
+ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
+# shellcheck source=lib/common.sh
 . "$ROOT/bin/lib/common.sh"
 . "$ROOT/bin/lib/detect.sh"
 . "$ROOT/bin/lib/manifest.sh"
@@ -216,6 +217,7 @@ acquire_install_lock
 VERSION="$(core_version)"
 CORE_INSTALLED=0
 journal_init
+# shellcheck disable=SC2154  # rc is assigned inside the trap string
 trap 'rc=$?; if [ $rc -ne 0 ] && [ "${COMMITTED:-0}" = 0 ]; then rollback; printf "error: install failed, own files were restored\n" >&2; fi' EXIT
 
 if [ "$SKIP_BUILD" = 0 ] && [ "$NO_CORE" = 0 ]; then

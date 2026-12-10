@@ -2,8 +2,8 @@
 # Builds .deb packages from a staged tree produced by bin/install (DESTDIR). UNTESTED here: needs dpkg-deb.
 # Usage: packaging/deb/build.sh [outdir]   (run bin/build first, or set YTM_BUILT_BINARY)
 set -euo pipefail
-ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
-# shellcheck source=packaging/common/metadata.env
+ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
+# shellcheck source=../common/metadata.env
 . "$ROOT/packaging/common/metadata.env"
 OUT="${1:-$ROOT/build/deb}"
 VERSION="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' "$ROOT/Cargo.toml" | head -n1)"

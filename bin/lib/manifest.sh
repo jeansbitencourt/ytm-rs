@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2034  # globals are consumed by the scripts that source this file
 # Install manifest ($XDG_STATE_HOME/ytm-rs/install-manifest.json), the rollback journal and
 # atomic file commits. The manifest is written one entry per line so uninstall can read it back
 # without a JSON tool. It never contains secrets.
@@ -105,7 +106,8 @@ commit_file() {
     fi
     if [ -e "$target" ]; then
         mkdir -p "$BACKUP_DIR"
-        local backup="$BACKUP_DIR/$(printf '%s' "$dst" | tr '/' '_')"
+        local backup
+        backup="$BACKUP_DIR/$(printf '%s' "$dst" | tr '/' '_')"
         cp -p "$target" "$backup"
         JOURNAL+=("restore|$target|$backup")
     else

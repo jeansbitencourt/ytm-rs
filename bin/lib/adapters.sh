@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2034  # globals are consumed by the scripts that source this file
 # Per-desktop integration adapters. Every adapter provides:
 #   adapter_NAME_plan        append human readable steps with plan_add
 #   adapter_NAME_install     copy files (atomic, journaled); return non-zero if it cannot be installed
@@ -280,8 +281,8 @@ cosmic_missing_packages() {
             pacman) package=pkgconf ;;
             apt) package=pkgconf ;;
             dnf) package=pkgconf-pkg-config ;;
-            zypper) package=pkg-config ;;
-            *) package=pkg-config ;;
+            zypper) package="pkg-config" ;;
+            *) package="pkg-config" ;;
         esac
         COSMIC_MISSING_PACKAGES+=("$package")
     fi
@@ -349,7 +350,8 @@ adapter_cosmic_plan() {
     plan_add "COSMIC: install desktop entry + icon (NoDisplay, X-CosmicApplet); adding it to the panel is manual"
 }
 adapter_cosmic_install() {
-    local bin="$(cosmic_default_bin)"
+    local bin
+    bin="$(cosmic_default_bin)"
     if [ -n "${YTM_COSMIC_BIN:-}" ]; then
         bin="$YTM_COSMIC_BIN"
         [ -x "$bin" ] || { INCOMPAT="YTM_COSMIC_BIN is not an executable file: $bin"; return 1; }

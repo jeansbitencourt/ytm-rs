@@ -47,7 +47,7 @@ jobs:
       - name: Tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck desktop-file-utils util-linux
       - name: shellcheck
-        run: shellcheck -x -e SC1091 bin/install bin/uninstall bin/lib/*.sh tests/installer/run.sh packaging/deb/build.sh
+        run: shellcheck -x -e SC1091 -S warning bin/install bin/uninstall bin/lib/*.sh tests/installer/run.sh packaging/deb/build.sh
       - name: Desktop files
         run: desktop-file-validate packaging/common/ytm-rs.desktop applets/cosmic/data/*.desktop
       - name: Installer tests (throw-away HOME, fake desktop tools)

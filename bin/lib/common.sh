@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2034  # globals are consumed by the scripts that source this file
 # Shared helpers for bin/install and bin/uninstall. Sourced, never executed.
 
 EX_OK=0
