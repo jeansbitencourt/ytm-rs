@@ -1,0 +1,87 @@
+# Maintainer: Jean Bitencourt
+#
+# Split packages: ytm-rs (core) plus optional desktop integrations. The COSMIC applet needs libcosmic
+# and a long build, so it is opt-in:  _cosmic=1 makepkg
+# Every package is staged through bin/install with DESTDIR, the same code path as the per-user installer.
+
+_cosmic=${_cosmic:-0}
+pkgbase=ytm-rs
+pkgname=(ytm-rs ytm-rs-omarchy ytm-rs-waybar ytm-rs-gnome ytm-rs-kde)
+if [ "$_cosmic" = 1 ]; then pkgname+=(ytm-rs-cosmic); fi
+pkgver=0.1.0
+pkgrel=1
+arch=('x86_64' 'aarch64')
+url='https://github.com/jeansbitencourt/ytm-rs'
+license=('MIT')
+makedepends=('cargo')
+# Cargo already does LTO; makepkg's C-level LTO flags break linking the C code of `ring`.
+options=('!lto')
+source=()
+sha256sums=()
+
+build() {
+  cd "$startdir/../.."
+  ./bin/build
+  if [ "$_cosmic" = 1 ]; then
+    (cd applets/cosmic && cargo build --release --locked)
+  fi
+}
+
+_stage() { # integration [extra args]
+  cd "$startdir/../.."
+  local desktop="$1"; shift
+  DESTDIR="$pkgdir" YTM_BUILT_BINARY="$PWD/build/ytm-rs" \
+    ./bin/install --skip-build --non-interactive --prefix /usr --desktop "$desktop" "$@"
+}
+
+package_ytm-rs() {
+  pkgdesc='YouTube Music TUI and background daemon for Linux desktops'
+  depends=('mpv' 'yt-dlp' 'gcc-libs' 'alsa-lib' 'dbus')
+  optdepends=(
+    'deno: JavaScript runtime recommended by yt-dlp for YouTube challenge solving'
+    'python-secretstorage: allow yt-dlp to read Chromium browser cookies from GNOME Keyring'
+    'foot: terminal with Sixel support (default on Omarchy)'
+    'kitty: terminal with Kitty Graphics Protocol support'
+    'ghostty: GPU accelerated terminal'
+    'alacritty: fast terminal (album art via halfblocks)'
+    'ytm-rs-omarchy: Omarchy top bar widget'
+    'ytm-rs-waybar: Waybar module'
+    'ytm-rs-gnome: GNOME Shell extension (experimental)'
+    'ytm-rs-kde: KDE Plasma 6 widget (experimental)'
+    'ytm-rs-cosmic: COSMIC panel applet (experimental)'
+  )
+  _stage none
+  cd "$startdir/../.."
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/ytm-rs/LICENSE"
+}
+
+package_ytm-rs-omarchy() {
+  pkgdesc='YTM-RS widget for the Omarchy top bar (copy from /usr/share/ytm-rs/omarchy, see ytm-rs docs)'
+  depends=("ytm-rs=$pkgver")
+  _stage omarchy --no-core
+}
+
+package_ytm-rs-waybar() {
+  pkgdesc='YTM-RS module and CSS for Waybar'
+  depends=("ytm-rs=$pkgver")
+  optdepends=('waybar: the bar this module is for')
+  _stage waybar --no-core
+}
+
+package_ytm-rs-gnome() {
+  pkgdesc='YTM-RS GNOME Shell extension (experimental)'
+  depends=("ytm-rs=$pkgver" 'gnome-shell')
+  _stage gnome --no-core
+}
+
+package_ytm-rs-kde() {
+  pkgdesc='YTM-RS KDE Plasma 6 widget (experimental)'
+  depends=("ytm-rs=$pkgver" 'plasma-workspace')
+  _stage kde --no-core
+}
+
+package_ytm-rs-cosmic() {
+  pkgdesc='YTM-RS COSMIC panel applet (experimental)'
+  depends=("ytm-rs=$pkgver" 'cosmic-panel')
+  _stage cosmic --no-core
+}

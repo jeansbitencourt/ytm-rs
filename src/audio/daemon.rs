@@ -1,22 +1,25 @@
 mod commands;
+mod desktop;
 mod events;
 mod ipc;
+mod lock;
 mod playback;
 mod recovery;
 mod status;
 
 pub use ipc::{ensure_daemon_running, send_daemon_command};
+pub use lock::{acquire_instance_lock, InstanceLock};
 
 use anyhow::{Context, Result};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::UnixListener;
-use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
+use tokio::sync::{broadcast, mpsc, oneshot, watch, Mutex};
 use tracing::{debug, error, info, warn};
 
 use super::mpv_ipc::{MpvCommand, MpvEvent, MpvManager};
-use super::{DaemonCommand, PlayerState};
+use super::PlayerState;
 use crate::cache::Database;
 use crate::config::AppConfig;
 use crate::i18n::I18n;
@@ -71,7 +74,16 @@ impl SimpleRng {
     }
 }
 
-pub fn shuffle_tracks_preserving_current(tracks: &mut Vec<Track>, current_idx: usize) {
+/// Shuffles `tracks`, keeping the current track at position 0.
+///
+/// After a uniform Fisher-Yates pass, tracks that were close together in
+/// `previous_order` (the last shuffled order) and are still close together are
+/// swapped away, so a new shuffle does not repeat the same neighbourhoods.
+pub fn shuffle_tracks_preserving_current(
+    tracks: &mut Vec<Track>,
+    current_idx: usize,
+    previous_order: &[String],
+) {
     if tracks.is_empty() {
         return;
     }
@@ -83,6 +95,87 @@ pub fn shuffle_tracks_preserving_current(tracks: &mut Vec<Track>, current_idx: u
         for i in (2..tracks.len()).rev() {
             let j = 1 + rng.gen_range(i);
             tracks.swap(i, j);
+        }
+        spread_from_previous_order(tracks, previous_order, &mut rng);
+    }
+}
+
+/// Minimum desired distance between tracks that were neighbours in the previous order.
+///
+/// Grows with the square root of the list size (800 tracks -> 10), so each
+/// track has ~0.5 expected conflicts in a random order, which the local repair
+/// almost always resolves. Larger distances make the constraint too tight to
+/// satisfy with random swaps.
+fn min_spread_distance(len: usize) -> usize {
+    (((len / 8) as f64).sqrt().round() as usize).clamp(1, 25)
+}
+
+/// Counts the tracks within `dist` positions of `slot` that were also within
+/// `dist` positions of it in the previous order.
+fn slot_conflicts(prev: &[Option<usize>], slot: usize, dist: usize) -> usize {
+    let Some(p) = prev[slot] else {
+        return 0;
+    };
+    let lo = slot.saturating_sub(dist);
+    let hi = (slot + dist).min(prev.len() - 1);
+    (lo..=hi)
+        .filter(|&other| other != slot && prev[other].is_some_and(|q| q.abs_diff(p) <= dist))
+        .count()
+}
+
+/// Local repair: swaps tracks that repeat a neighbourhood from the previous
+/// order, accepting only swaps that reduce conflicts. Each track is still
+/// placed randomly, just within the constraint.
+fn spread_from_previous_order(
+    tracks: &mut [Track],
+    previous_order: &[String],
+    rng: &mut SimpleRng,
+) {
+    const MAX_PASSES: usize = 40;
+    const MAX_TRIES: usize = 48;
+
+    let n = tracks.len();
+    if previous_order.is_empty() || n < 4 {
+        return;
+    }
+    let dist = min_spread_distance(n);
+
+    let mut previous_index: std::collections::HashMap<&str, usize> =
+        std::collections::HashMap::with_capacity(previous_order.len());
+    for (pos, id) in previous_order.iter().enumerate() {
+        previous_index.entry(id.as_str()).or_insert(pos);
+    }
+    let mut prev: Vec<Option<usize>> = tracks
+        .iter()
+        .map(|t| previous_index.get(t.video_id.as_str()).copied())
+        .collect();
+
+    for _ in 0..MAX_PASSES {
+        let mut any_conflict = false;
+        for slot in 1..n {
+            let slot_before = slot_conflicts(&prev, slot, dist);
+            if slot_before == 0 {
+                continue;
+            }
+            any_conflict = true;
+            for _ in 0..MAX_TRIES {
+                let other = 1 + rng.gen_range(n - 1);
+                if other == slot {
+                    continue;
+                }
+                let before = slot_before + slot_conflicts(&prev, other, dist);
+                tracks.swap(slot, other);
+                prev.swap(slot, other);
+                let after = slot_conflicts(&prev, slot, dist) + slot_conflicts(&prev, other, dist);
+                if after < before {
+                    break;
+                }
+                tracks.swap(slot, other);
+                prev.swap(slot, other);
+            }
+        }
+        if !any_conflict {
+            break;
         }
     }
 }
@@ -110,10 +203,13 @@ pub struct AudioDaemon {
     play_generation: Arc<Mutex<u64>>,
     retry_count: Arc<Mutex<u8>>,
     original_queue: Arc<Mutex<Vec<Track>>>,
+    /// Last shuffled order (video_ids), used to spread the next shuffle.
+    last_shuffle_order: Arc<Mutex<Vec<String>>>,
     shutdown_tx: broadcast::Sender<()>,
     daemon_running: AtomicBool,
     reconnecting_mpv: AtomicBool,
     status_write_lock: Mutex<()>,
+    snapshot_tx: watch::Sender<crate::desktop::snapshot::SnapshotInput>,
 }
 
 impl AudioDaemon {
@@ -149,10 +245,12 @@ impl AudioDaemon {
                 play_generation,
                 retry_count: Arc::new(Mutex::new(0)),
                 original_queue: Arc::new(Mutex::new(Vec::new())),
+                last_shuffle_order: Arc::new(Mutex::new(Vec::new())),
                 shutdown_tx,
                 daemon_running: AtomicBool::new(true),
                 reconnecting_mpv: AtomicBool::new(false),
                 status_write_lock: Mutex::new(()),
+                snapshot_tx: watch::channel(crate::desktop::snapshot::SnapshotInput::default()).0,
             },
             mpv_event_rx,
         ))
@@ -176,33 +274,8 @@ impl AudioDaemon {
         // Write initial status.json
         self.write_status_json().await;
 
-        // MPRIS2 Integration
-        let (mpris_cmd_tx, mut mpris_cmd_rx) = mpsc::channel(32);
-        let daemon_for_mpris = Arc::clone(&self);
-        tokio::spawn(async move {
-            while let Some(cmd) = mpris_cmd_rx.recv().await {
-                match cmd {
-                    DaemonCommand::Toggle => daemon_for_mpris.toggle().await,
-                    DaemonCommand::Play => daemon_for_mpris.play().await,
-                    DaemonCommand::Pause => daemon_for_mpris.pause().await,
-                    DaemonCommand::Next => daemon_for_mpris.next_track().await,
-                    DaemonCommand::Prev => daemon_for_mpris.prev_track().await,
-                    DaemonCommand::Stop => daemon_for_mpris.stop().await,
-                    _ => {}
-                }
-            }
-        });
-
-        if let Ok(mut mpris) = crate::topbar::mpris::MprisServer::new(mpris_cmd_tx) {
-            let initial_state = self.state.lock().await.clone();
-            mpris.update(&initial_state);
-            let mut state_rx = self.bcast_tx.subscribe();
-            tokio::spawn(async move {
-                while let Ok(state) = state_rx.recv().await {
-                    mpris.update(&state);
-                }
-            });
-        }
+        // Desktop integration: MPRIS2 + private D-Bus API. Non-fatal when D-Bus is unavailable.
+        self.start_desktop_integration().await;
 
         // MPV event handler loop
         let daemon_clone = Arc::clone(&self);
@@ -287,17 +360,17 @@ mod tests {
 
         // Empty vector
         let mut tracks: Vec<Track> = Vec::new();
-        shuffle_tracks_preserving_current(&mut tracks, 0);
+        shuffle_tracks_preserving_current(&mut tracks, 0, &[]);
         assert!(tracks.is_empty());
 
         // Single track
         let mut tracks = vec![make_track("t1")];
-        shuffle_tracks_preserving_current(&mut tracks, 0);
+        shuffle_tracks_preserving_current(&mut tracks, 0, &[]);
         assert_eq!(tracks[0].video_id, "t1");
 
         // Two tracks
         let mut tracks = vec![make_track("t1"), make_track("t2")];
-        shuffle_tracks_preserving_current(&mut tracks, 1);
+        shuffle_tracks_preserving_current(&mut tracks, 1, &[]);
         assert_eq!(tracks[0].video_id, "t2");
         assert_eq!(tracks[1].video_id, "t1");
 
@@ -309,12 +382,59 @@ mod tests {
             make_track("t3"),
             make_track("t4"),
         ];
-        shuffle_tracks_preserving_current(&mut tracks, 3);
+        shuffle_tracks_preserving_current(&mut tracks, 3, &[]);
         assert_eq!(tracks[0].video_id, "t3");
         assert_eq!(tracks.len(), 5);
 
         let mut ids: Vec<String> = tracks.iter().map(|t| t.video_id.clone()).collect();
         ids.sort();
         assert_eq!(ids, vec!["t0", "t1", "t2", "t3", "t4"]);
+    }
+
+    #[test]
+    fn reshuffle_spreads_tracks_that_were_close_before() {
+        let make_track = |id: &str| Track::new(id, id, "Artist", "Album", 180, "");
+        let n = 800;
+        let ids: Vec<String> = (0..n).map(|i| format!("t{i}")).collect();
+        let mut previous = ids.clone();
+        let mut seed_tracks: Vec<Track> = ids.iter().map(|id| make_track(id)).collect();
+        shuffle_tracks_preserving_current(&mut seed_tracks, 0, &[]);
+        previous.clear();
+        previous.extend(seed_tracks.iter().map(|t| t.video_id.clone()));
+
+        let dist = min_spread_distance(n);
+        let violations = |order: &[Track]| {
+            let pos: std::collections::HashMap<&str, usize> = previous
+                .iter()
+                .enumerate()
+                .map(|(i, id)| (id.as_str(), i))
+                .collect();
+            let mut count = 0;
+            for i in 0..order.len() {
+                for j in (i + 1)..order.len().min(i + dist + 1) {
+                    let a = pos[order[i].video_id.as_str()];
+                    let b = pos[order[j].video_id.as_str()];
+                    if a.abs_diff(b) <= dist {
+                        count += 1;
+                    }
+                }
+            }
+            count
+        };
+
+        for _ in 0..20 {
+            let mut tracks: Vec<Track> = ids.iter().map(|id| make_track(id)).collect();
+            shuffle_tracks_preserving_current(&mut tracks, 5, &previous);
+            assert_eq!(tracks[0].video_id, "t5");
+            let mut sorted: Vec<&str> = tracks.iter().map(|t| t.video_id.as_str()).collect();
+            sorted.sort();
+            sorted.dedup();
+            assert_eq!(sorted.len(), n);
+            assert!(
+                violations(&tracks) <= 2,
+                "too many repeated neighbourhoods: {}",
+                violations(&tracks)
+            );
+        }
     }
 }

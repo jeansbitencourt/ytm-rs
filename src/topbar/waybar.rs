@@ -39,6 +39,8 @@ pub fn read_waybar_status(status_file: &Path) -> Result<String> {
                 object.insert("buffering".to_string(), serde_json::json!(false));
                 object.insert("stopped".to_string(), serde_json::json!(true));
                 object.insert("status".to_string(), serde_json::json!("stopped"));
+                object.insert("class".to_string(), serde_json::json!("stopped"));
+                object.insert("alt".to_string(), serde_json::json!("stopped"));
                 object.insert("error".to_string(), serde_json::Value::Null);
             }
         }
@@ -48,6 +50,7 @@ pub fn read_waybar_status(status_file: &Path) -> Result<String> {
             "text": "🎵 YTM-RS",
             "tooltip": format!("YTM-RS: {}", i18n.t("status.idle")),
             "class": "stopped",
+            "alt": "stopped",
             "running": false,
             "daemon_running": false,
             "paused": false,
@@ -56,5 +59,58 @@ pub fn read_waybar_status(status_file: &Path) -> Result<String> {
             "stopped": true
         });
         Ok(serde_json::to_string(&fallback)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_status(tag: &str, content: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("ytm-waybar-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("status.json");
+        std::fs::write(&path, content).unwrap();
+        path
+    }
+
+    #[test]
+    fn missing_status_file_yields_the_idle_json_with_a_css_class() {
+        let value: serde_json::Value = serde_json::from_str(
+            &read_waybar_status(std::path::Path::new("/nonexistent/ytm/status.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(value["class"], "stopped");
+        assert_eq!(value["alt"], "stopped");
+        assert_eq!(value["daemon_running"], false);
+    }
+
+    #[test]
+    fn stale_status_is_reset_to_idle_including_the_css_class() {
+        let path = temp_status(
+            "stale",
+            r#"{"text":"▶ A - B","class":"playing","status":"playing","updated_at_ms":1,"playing":true}"#,
+        );
+        let value: serde_json::Value =
+            serde_json::from_str(&read_waybar_status(&path).unwrap()).unwrap();
+        assert_eq!(value["class"], "stopped");
+        assert_eq!(value["playing"], false);
+        assert_eq!(value["daemon_running"], false);
+    }
+
+    #[test]
+    fn fresh_status_is_passed_through_unchanged() {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
+        let path = temp_status(
+            "fresh",
+            &format!(r#"{{"text":"▶ A - B","class":"playing","updated_at_ms":{now}}}"#),
+        );
+        let value: serde_json::Value =
+            serde_json::from_str(&read_waybar_status(&path).unwrap()).unwrap();
+        assert_eq!(value["class"], "playing");
+        assert_eq!(value["text"], "▶ A - B");
     }
 }

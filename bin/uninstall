@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2034  # globals are consumed by the sourced bin/lib/*.sh
+# Removes what bin/install registered in the manifest. Never touches your library, config, cache or
+# credentials, and never stops a running daemon. System packages are removed by the package manager.
+set -euo pipefail
+
+ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
+. "$ROOT/bin/lib/common.sh"
+. "$ROOT/bin/lib/detect.sh"
+. "$ROOT/bin/lib/manifest.sh"
+. "$ROOT/bin/lib/adapters.sh"
+
+ONLY=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --desktop) [ $# -ge 2 ] || die --usage "--desktop needs a value"; ONLY="$2"; shift 2 ;;
+        --desktop=*) ONLY="${1#*=}"; shift ;;
+        --dry-run) DRY_RUN=1; shift ;;
+        --non-interactive) NONINTERACTIVE=1; shift ;;
+        --yes) ASSUME_YES=1; shift ;;
+        --json) JSON=1; shift ;;
+        -h | --help)
+            cat <<'USAGE'
+Usage: bin/uninstall [--desktop NAME] [--dry-run] [--yes] [--non-interactive] [--json]
+  --desktop NAME   remove only that integration (core stays); without it everything is removed
+  --yes            also remove files that were modified after installation
+USAGE
+            exit 0 ;;
+        *) die --usage "unknown argument: $1" ;;
+    esac
+done
+[ -z "$ONLY" ] || valid_adapter "$ONLY" || die --usage "invalid --desktop '$ONLY'"
+
+resolve_dirs
+detect_distro
+manifest_load
+[ -f "$MANIFEST" ] || { say "nothing to remove: no install manifest at $MANIFEST"; exit 0; }
+acquire_install_lock
+
+# Is a given integration selected?
+selected() { [ -z "$ONLY" ] && return 0; [ "$1" = "$ONLY" ]; }
+
+confirm() { # question -> 0 yes
+    [ "$ASSUME_YES" = 1 ] && return 0
+    { [ "$NONINTERACTIVE" = 1 ] || [ ! -t 0 ]; } && return 1
+    local reply
+    read -r -p "$1 [y/N] " reply
+    [ "$reply" = y ] || [ "$reply" = Y ]
+}
+
+REMOVED=(); KEPT=()
+kept_files=()
+remaining_files=()
+for entry in "${MF_FILES[@]+"${MF_FILES[@]}"}"; do
+    IFS='|' read -r integration sha path <<<"$entry"
+    if ! selected "$integration"; then remaining_files+=("$entry"); continue; fi
+    # With --desktop, the core is never removed.
+    if [ -n "$ONLY" ] && [ "$integration" = core ]; then remaining_files+=("$entry"); continue; fi
+    case "$path" in /usr/*) KEPT+=("$path (system-managed: use your package manager)"); remaining_files+=("$entry"); continue ;; esac
+    if [ ! -e "$path" ]; then continue; fi
+    if [ "$(sha256_of "$path")" != "$sha" ]; then
+        if ! confirm "$path was modified after installation. Remove it?"; then
+            KEPT+=("$path (modified)"); remaining_files+=("$entry"); continue
+        fi
+    fi
+    REMOVED+=("$path")
+done
+
+# Deactivation through official mechanisms first.
+for entry in "${MF_INTS[@]+"${MF_INTS[@]}"}"; do
+    name="${entry%%|*}"
+    selected "$name" || continue
+    if [ "$DRY_RUN" = 1 ]; then note "[dry-run] deactivate $name"; continue; fi
+    "adapter_${name}_deactivate" 2>/dev/null || true
+done
+
+say "ytm-rs uninstall"
+for path in "${REMOVED[@]+"${REMOVED[@]}"}"; do
+    if [ "$DRY_RUN" = 1 ]; then note "[dry-run] remove $path"; else rm -f "$path"; note "removed $path"; fi
+done
+for k in "${KEPT[@]+"${KEPT[@]}"}"; do note "kept $k"; done
+
+if [ "$DRY_RUN" = 0 ]; then
+    for entry in "${MF_DIRS[@]+"${MF_DIRS[@]}"}"; do
+        IFS='|' read -r integration dir <<<"$entry"
+        selected "$integration" || continue
+        { [ -n "$ONLY" ] && [ "$integration" = core ]; } && continue
+        rmdir "$dir" 2>/dev/null || true
+    done
+    MF_FILES=("${remaining_files[@]+"${remaining_files[@]}"}")
+    new_ints=()
+    for entry in "${MF_INTS[@]+"${MF_INTS[@]}"}"; do
+        name="${entry%%|*}"; selected "$name" || new_ints+=("$entry")
+    done
+    MF_INTS=("${new_ints[@]+"${new_ints[@]}"}")
+    new_dirs=()
+    for entry in "${MF_DIRS[@]+"${MF_DIRS[@]}"}"; do
+        integration="${entry%%|*}"; if selected "$integration"; then [ -d "${entry#*|}" ] && new_dirs+=("$entry"); else new_dirs+=("$entry"); fi
+    done
+    MF_DIRS=("${new_dirs[@]+"${new_dirs[@]}"}")
+    if [ "${#MF_FILES[@]}" -eq 0 ] && [ "${#MF_INTS[@]}" -eq 0 ]; then
+        rm -f "$MANIFEST"
+    else
+        manifest_write "${MF_VERSION:-unknown}"
+    fi
+    update-desktop-database "$APPDIR" >/dev/null 2>&1 || true
+fi
+
+say "Your library, configuration, cache and credentials were not touched."
+if pgrep -af 'ytm-rs daemon' >/dev/null 2>&1; then
+    say "A ytm-rs daemon is still running (playback was not interrupted). Quit it from the TUI when you want."
+fi
+if [ "$JSON" = 1 ]; then
+    printf '{"status": "ok", "dry_run": %s, "removed": %s, "kept": %s}\n' "$(json_bool "$DRY_RUN")" \
+        "$(json_array_of_strings "${REMOVED[@]+"${REMOVED[@]}"}")" "$(json_array_of_strings "${KEPT[@]+"${KEPT[@]}"}")"
+fi
+exit 0

@@ -1,0 +1,166 @@
+# Brazilian Portuguese translation for the YTM-RS Plasma widget.
+# SPDX-License-Identifier: MIT
+msgid ""
+msgstr ""
+"Project-Id-Version: ytm-rs-kde\n"
+"Report-Msgid-Bugs-To: https://github.com/jeansbitencourt/ytm-rs/issues\n"
+"POT-Creation-Date: 2026-11-25 19:16-0300\n"
+"PO-Revision-Date: 2026-11-25 00:00-0300\n"
+"Last-Translator: Jean Bitencourt\n"
+"Language-Team: Brazilian Portuguese\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: package/contents/config/config.qml:7
+msgid "General"
+msgstr "Geral"
+
+#: package/contents/ui/configGeneral.qml:19
+msgid "ytm-rs command:"
+msgstr "Comando do ytm-rs:"
+
+#: package/contents/ui/configGeneral.qml:21
+msgid "ytm-rs command"
+msgstr "Comando do ytm-rs"
+
+#: package/contents/ui/configGeneral.qml:28
+msgid "Name or absolute path of the executable (no spaces; letters, digits and _ . / + - only; a leading ~/ is allowed). Needed when plasmashell does not have ytm-rs in its PATH. Invalid values fall back to ytm-rs."
+msgstr "Nome ou caminho absoluto do executável (sem espaços; apenas letras, dígitos e _ . / + -; um ~/ inicial é permitido). Necessário quando o plasmashell não tem o ytm-rs no PATH. Valores inválidos voltam para ytm-rs."
+
+#: package/contents/ui/FullRepresentation.qml:31
+#: package/contents/ui/main.qml:40
+msgid "ytm-rs command not found"
+msgstr "Comando ytm-rs não encontrado"
+
+#: package/contents/ui/FullRepresentation.qml:31
+msgid "YTM-RS is not running"
+msgstr "O YTM-RS não está em execução"
+
+#: package/contents/ui/FullRepresentation.qml:32
+msgid "Ready"
+msgstr "Pronto"
+
+#: package/contents/ui/FullRepresentation.qml:32
+msgid "No track playing"
+msgstr "Nenhuma faixa em reprodução"
+
+#: package/contents/ui/FullRepresentation.qml:39
+msgid "Check the command in the widget settings."
+msgstr "Verifique o comando nas configurações do widget."
+
+#: package/contents/ui/FullRepresentation.qml:39
+msgid "Open YTM-RS to start playing."
+msgstr "Abra o YTM-RS para começar a tocar."
+
+#: package/contents/ui/FullRepresentation.qml:40
+msgid "Terminal window open"
+msgstr "Janela do terminal aberta"
+
+#: package/contents/ui/FullRepresentation.qml:40
+msgid "YouTube Music in the terminal"
+msgstr "YouTube Music no terminal"
+
+#: package/contents/ui/FullRepresentation.qml:46
+msgid "Playing (%1 / %2)"
+msgstr "Reproduzindo (%1 / %2)"
+
+#: package/contents/ui/FullRepresentation.qml:48
+msgid "Paused (%1 / %2)"
+msgstr "Pausado (%1 / %2)"
+
+#: package/contents/ui/FullRepresentation.qml:50
+#: package/contents/ui/main.qml:37
+msgid "Loading track"
+msgstr "Carregando faixa"
+
+#: package/contents/ui/FullRepresentation.qml:52
+#: package/contents/ui/main.qml:38
+msgid "Playback failed"
+msgstr "Falha na reprodução"
+
+#: package/contents/ui/FullRepresentation.qml:54
+#: package/contents/ui/FullRepresentation.qml:315
+#: package/contents/ui/main.qml:39
+msgid "Window open"
+msgstr "Janela aberta"
+
+#: package/contents/ui/FullRepresentation.qml:54
+#: package/contents/ui/main.qml:39
+msgid "Idle"
+msgstr "Inativo"
+
+#: package/contents/ui/FullRepresentation.qml:56
+msgid "Command not found"
+msgstr "Comando não encontrado"
+
+#: package/contents/ui/FullRepresentation.qml:56
+#: package/contents/ui/main.qml:40
+msgid "Not running"
+msgstr "Não está em execução"
+
+#: package/contents/ui/FullRepresentation.qml:180
+msgid "Seek"
+msgstr "Posição"
+
+#: package/contents/ui/FullRepresentation.qml:197
+msgid "Progress"
+msgstr "Progresso"
+
+#: package/contents/ui/FullRepresentation.qml:216
+#: package/contents/ui/main.qml:80
+msgid "Previous track"
+msgstr "Faixa anterior"
+
+#: package/contents/ui/FullRepresentation.qml:230
+msgid "Loading"
+msgstr "Carregando"
+
+#: package/contents/ui/FullRepresentation.qml:231
+msgid "Pause"
+msgstr "Pausar"
+
+#: package/contents/ui/FullRepresentation.qml:231
+msgid "Play"
+msgstr "Tocar"
+
+#: package/contents/ui/FullRepresentation.qml:242
+#: package/contents/ui/main.qml:74
+msgid "Next track"
+msgstr "Próxima faixa"
+
+#: package/contents/ui/FullRepresentation.qml:253
+msgid "Remove from favorites"
+msgstr "Remover dos favoritos"
+
+#: package/contents/ui/FullRepresentation.qml:253
+msgid "Add to favorites"
+msgstr "Adicionar aos favoritos"
+
+#: package/contents/ui/FullRepresentation.qml:280
+msgid "Volume"
+msgstr "Volume"
+
+#: package/contents/ui/FullRepresentation.qml:315
+#: package/contents/ui/main.qml:92
+msgid "Open YTM-RS"
+msgstr "Abrir YTM-RS"
+
+#: package/contents/ui/FullRepresentation.qml:323
+#: package/contents/ui/main.qml:86
+msgid "Stop"
+msgstr "Parar"
+
+#: package/contents/ui/main.qml:35
+msgid "Playing"
+msgstr "Reproduzindo"
+
+#: package/contents/ui/main.qml:36
+msgid "Paused"
+msgstr "Pausado"
+
+#: package/contents/ui/main.qml:68
+msgid "Play / Pause"
+msgstr "Tocar / Pausar"

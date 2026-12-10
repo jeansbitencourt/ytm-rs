@@ -1,0 +1,22 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Jean Bitencourt"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "YouTube Music status and controls for the YTM-RS daemon (experimental)",
+        "Description[pt_BR]": "Estado e controles do YouTube Music para o daemon YTM-RS (experimental)",
+        "EnabledByDefault": true,
+        "Icon": "multimedia-player",
+        "Id": "io.github.jeansbitencourt.ytmrs",
+        "License": "MIT",
+        "Name": "YTM-RS",
+        "Name[pt_BR]": "YTM-RS",
+        "Version": "0.1.0",
+        "Website": "https://github.com/jeansbitencourt/ytm-rs"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

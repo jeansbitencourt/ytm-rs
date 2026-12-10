@@ -1,0 +1,9 @@
+{
+  "uuid": "ytm-rs@jeansbitencourt.github.io",
+  "name": "YTM-RS",
+  "description": "Panel controls for the YTM-RS YouTube Music player: playback, progress, favorite, volume and quick access to the terminal player. Talks to the ytm-rs daemon over the session D-Bus (MPRIS + private API). EXPERIMENTAL: GNOME Shell 50 is declared by owner decision and untested; Shell 51 was tested via a test ZIP on Ubuntu 26.10, and installer activation completed without error.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "url": "https://github.com/jeansbitencourt/ytm-rs",
+  "gettext-domain": "ytm-rs@jeansbitencourt.github.io",
+  "version-name": "0.1.0-experimental"
+}

@@ -1,10 +1,23 @@
 use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::super::PlaybackStatus;
+use super::super::{PlaybackStatus, PlayerState};
 use super::{current_i18n, AudioDaemon};
 
 impl AudioDaemon {
+    /// Hands the desktop layer (D-Bus) the latest public state; it only wakes on real changes.
+    fn publish_snapshot(&self, state: &PlayerState, tui_open: bool) {
+        let input = super::desktop::snapshot_input(state, tui_open);
+        self.snapshot_tx.send_if_modified(|current| {
+            if *current == input {
+                false
+            } else {
+                *current = input;
+                true
+            }
+        });
+    }
+
     pub async fn broadcast_and_save(&self) {
         let state = self.state.lock().await.clone();
         let _ = self.bcast_tx.send(state);
@@ -36,6 +49,7 @@ impl AudioDaemon {
 
         let tui_clients = *self.tui_clients.lock().await;
         let is_tui_open = tui_clients > 0;
+        self.publish_snapshot(&state, is_tui_open);
         let is_playing = state.status == PlaybackStatus::Playing;
         let is_paused = state.status == PlaybackStatus::Paused;
         let is_buffering = state.status == PlaybackStatus::Buffering;
@@ -152,6 +166,9 @@ impl AudioDaemon {
             "buffering": is_buffering,
             "stopped": is_stopped,
             "status": status_name,
+            // Waybar maps `class` to CSS classes and `alt` to format-icons.
+            "class": if state.error_message.is_some() { "error" } else { status_name },
+            "alt": status_name,
             "error": state.error_message,
             "updated_at_ms": updated_at_ms,
             "title": title,

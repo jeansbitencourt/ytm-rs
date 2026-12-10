@@ -4,6 +4,7 @@ pub mod app;
 pub mod audio;
 pub mod cache;
 pub mod config;
+pub mod desktop;
 pub mod i18n;
 pub mod innertube;
 pub mod theme;

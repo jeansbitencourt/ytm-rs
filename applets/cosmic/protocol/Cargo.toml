@@ -1,0 +1,14 @@
+# Light, graphics-free protocol/model crate. Its own `[workspace]` keeps it buildable and
+# testable on its own (own Cargo.lock) without resolving libcosmic: `cargo test` here.
+[workspace]
+
+[package]
+name = "ytm-protocol"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Pure model/protocol logic for YTM-RS desktop applets (snapshot parsing, state, backoff)"
+publish = false
+
+[dependencies]
+zvariant = { version = "5", default-features = false }

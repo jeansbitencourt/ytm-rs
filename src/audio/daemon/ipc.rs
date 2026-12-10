@@ -142,6 +142,13 @@ impl AudioDaemon {
                     json.push('\n');
                     writer.write_all(json.as_bytes()).await?;
                 }
+                DaemonCommand::SeekTo(secs) => {
+                    self.seek_to(secs).await;
+                    let resp = DaemonResponse::Ok;
+                    let mut json = serde_json::to_string(&resp)?;
+                    json.push('\n');
+                    writer.write_all(json.as_bytes()).await?;
+                }
                 DaemonCommand::VolumeDelta(d) => {
                     self.volume_delta(d).await;
                     let resp = DaemonResponse::Ok;
@@ -238,41 +245,59 @@ pub async fn send_daemon_command(config: &AppConfig, cmd: DaemonCommand) -> Resu
     }
 }
 
+async fn daemon_answers(config: &AppConfig) -> bool {
+    if !config.state_sock.exists() {
+        return false;
+    }
+    let Ok(mut stream) = UnixStream::connect(&config.state_sock).await else {
+        return false;
+    };
+    let Ok(mut line) = serde_json::to_string(&DaemonCommand::GetState) else {
+        return false;
+    };
+    line.push('\n');
+    stream.write_all(line.as_bytes()).await.is_ok()
+}
+
 pub async fn ensure_daemon_running(config: &AppConfig) -> Result<()> {
-    if config.state_sock.exists() {
-        if let Ok(mut stream) = UnixStream::connect(&config.state_sock).await {
-            // Test connection
-            let mut line = serde_json::to_string(&DaemonCommand::GetState)?;
-            line.push('\n');
-            if stream.write_all(line.as_bytes()).await.is_ok() {
-                return Ok(());
-            }
-        }
+    if daemon_answers(config).await {
+        return Ok(());
+    }
+
+    // Concurrent callers (several clicks, TUI + applet) queue here so only one starts a daemon.
+    let _spawn_guard = super::lock::acquire_spawn_lock(config, Duration::from_secs(5)).await?;
+    if daemon_answers(config).await {
+        return Ok(());
+    }
+
+    // A socket file is stale only when no live daemon holds the instance lock; never remove the
+    // socket of a daemon that is merely busy or still starting.
+    if config.state_sock.exists() && !super::lock::daemon_lock_held(config) {
         let _ = std::fs::remove_file(&config.state_sock);
     }
 
-    let current_exe = std::env::current_exe()?;
-    info!("Spawning background daemon: {:?}", current_exe);
+    if !super::lock::daemon_lock_held(config) {
+        let current_exe = crate::desktop::current_exe_path()?;
+        info!("Spawning background daemon: {:?}", current_exe);
 
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        let mut cmd = std::process::Command::new(current_exe);
-        cmd.arg("daemon")
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .process_group(0);
-        cmd.spawn()?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            let mut cmd = std::process::Command::new(current_exe);
+            cmd.arg("daemon")
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .process_group(0);
+            cmd.spawn()?;
+        }
     }
 
     // Wait for socket to become available
     for _ in 0..30 {
         tokio::time::sleep(Duration::from_millis(100)).await;
-        if config.state_sock.exists() {
-            if UnixStream::connect(&config.state_sock).await.is_ok() {
-                return Ok(());
-            }
+        if config.state_sock.exists() && UnixStream::connect(&config.state_sock).await.is_ok() {
+            return Ok(());
         }
     }
 

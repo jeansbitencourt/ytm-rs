@@ -72,6 +72,8 @@ pub enum DaemonCommand {
     Next,
     Prev,
     Seek(i64),
+    /// Absolute seek inside the current track, in seconds.
+    SeekTo(f64),
     VolumeDelta(i32),
     SetVolume(u8),
     SetVideoMode(bool),

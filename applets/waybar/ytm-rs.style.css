@@ -1,0 +1,20 @@
+/* Optional styling for the YTM-RS Waybar module.
+   Import from your style.css:  @import url("ytm-rs.style.css");  (copy this file next to it) */
+#custom-ytm-rs {
+  padding: 0 8px;
+}
+#custom-ytm-rs.playing {
+  color: #9ece6a;
+}
+#custom-ytm-rs.paused {
+  opacity: 0.75;
+}
+#custom-ytm-rs.buffering {
+  color: #e0af68;
+}
+#custom-ytm-rs.error {
+  color: #f7768e;
+}
+#custom-ytm-rs.stopped {
+  opacity: 0.6;
+}

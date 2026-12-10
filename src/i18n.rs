@@ -129,9 +129,13 @@ pub fn resolve_language(preference: LanguagePreference) -> Language {
         LanguagePreference::PtBr => Language::PtBr,
         LanguagePreference::En => Language::En,
         LanguagePreference::Auto => {
-            if let Ok(code) = std::fs::read_to_string(omarchy_language_file()) {
-                if let Some(language) = language_from_code(&code) {
-                    return language;
+            // Order: explicit preference (handled above) > Omarchy, only when that integration is
+            // active > system locale.
+            if crate::desktop::detect::is_omarchy_session() {
+                if let Ok(code) = std::fs::read_to_string(omarchy_language_file()) {
+                    if let Some(language) = language_from_code(&code) {
+                        return language;
+                    }
                 }
             }
             for variable in ["LC_ALL", "LANGUAGE", "LC_MESSAGES", "LANG"] {

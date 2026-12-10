@@ -53,6 +53,9 @@ pub struct UserSettings {
 pub struct GeneralSettings {
     #[serde(default)]
     pub language: LanguagePreference,
+    /// Terminal emulator used to open the TUI from desktop integrations. `YTM_TERMINAL` wins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal: Option<String>,
 }
 
 impl Default for UserSettings {
@@ -67,6 +70,7 @@ impl Default for GeneralSettings {
     fn default() -> Self {
         Self {
             language: LanguagePreference::Auto,
+            terminal: None,
         }
     }
 }
