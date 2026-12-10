@@ -19,9 +19,11 @@ impl AudioDaemon {
             let mut orig_queue = self.original_queue.lock().await;
 
             if state.shuffle_enabled {
+                let mut last_order = self.last_shuffle_order.lock().await;
                 *orig_queue = tracks.clone();
                 let mut shuffled = tracks;
-                shuffle_tracks_preserving_current(&mut shuffled, start_idx);
+                shuffle_tracks_preserving_current(&mut shuffled, start_idx, &last_order);
+                *last_order = shuffled.iter().map(|t| t.video_id.clone()).collect();
                 selected_track = shuffled.first().cloned();
                 state.queue = shuffled;
                 state.queue_index = 0;
@@ -204,9 +206,11 @@ impl AudioDaemon {
         if new_shuffle {
             // Turning ON shuffle
             if !state.queue.is_empty() {
+                let mut last_order = self.last_shuffle_order.lock().await;
                 *orig_queue = state.queue.clone();
                 let cur_idx = state.queue_index.min(state.queue.len().saturating_sub(1));
-                shuffle_tracks_preserving_current(&mut state.queue, cur_idx);
+                shuffle_tracks_preserving_current(&mut state.queue, cur_idx, &last_order);
+                *last_order = state.queue.iter().map(|t| t.video_id.clone()).collect();
                 state.queue_index = 0;
             }
         } else {
