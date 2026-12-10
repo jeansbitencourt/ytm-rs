@@ -164,7 +164,11 @@ printf '%s\n' 'prefix=/usr' 'exec_prefix=${prefix}' 'libdir=${prefix}/lib' 'incl
     'Name: xkbcommon' 'Description: installer test fixture' 'Version: 1.0' \
     'Libs: -L${libdir} -lxkbcommon' 'Cflags: -I${includedir}' >"$COSMIC_TEST_PC/xkbcommon.pc"
 fresh_env cosmicdoctor
-env "${ENVV[@]}" PKG_CONFIG_LIBDIR="$COSMIC_EMPTY_PC" "$ROOT/bin/install" --doctor --json --desktop cosmic >"$H/out.txt" 2>&1; rc=$?
+# The package hint depends on the host package manager: pin it with a fake pacman so the test
+# gives the same result on Arch, Ubuntu (CI), Fedora, etc.
+FAKE_PM="$WORK/fake-pm"; mkdir -p "$FAKE_PM"
+printf '%s\n' '#!/bin/sh' 'exit 0' >"$FAKE_PM/pacman"; chmod +x "$FAKE_PM/pacman"
+env "${ENVV[@]}" "PATH=$FAKEBIN:$FAKE_PM:/usr/bin:/bin" PKG_CONFIG_LIBDIR="$COSMIC_EMPTY_PC" "$ROOT/bin/install" --doctor --json --desktop cosmic >"$H/out.txt" 2>&1; rc=$?
 [ $rc -eq 0 ] && grep -q '"missing_integration": \["xkbcommon (pkg-config module)"\]' "$H/out.txt" && ok "doctor reports missing xkbcommon" || bad "doctor did not report missing xkbcommon (rc=$rc)"
 grep -q 'sudo pacman -S --needed libxkbcommon' "$H/out.txt" && ok "doctor prints the Arch package hint" || bad "doctor package hint missing"
 grep -q 'unexpected sudo' "$CALLS" && bad "doctor ran sudo" || ok "doctor did not run sudo"
